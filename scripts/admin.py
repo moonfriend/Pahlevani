@@ -45,7 +45,12 @@ from movement_learning_content import (
     text_from_lines,
     variations_from_rows,
 )
-from morshed_admin import audio_track_r2_key, default_recording, set_default_morshed
+from morshed_admin import (
+    audio_track_r2_key,
+    default_recording,
+    morshed_folder,
+    set_default_morshed,
+)
 from activation_gate import Activation, LockedScreen, TermsSetting, activations_csv
 from home_announcement import HomeAnnouncement
 from usage_study import RQ_VIEWS, first_use_steps, group_visits, timeline_lines
@@ -109,7 +114,7 @@ R2_PUBLIC_BASE = os.environ.get("R2_PUBLIC_BASE", "https://gowd-media.rahaavi.co
 R2_VIDEO_PREFIX = "video/movements/"
 R2_VIDEO_POSTER_PREFIX = "images/posters/"
 R2_IMAGE_MOVEMENT_PREFIX = "images/movements/"
-R2_AUDIO_TRACK_PREFIX = "audio/movement_tracks/"
+R2_AUDIO_TRACK_PREFIX = "audio/"  # + <morshed-folder>/<type_key>.mp3 — see audio_track_r2_key
 
 # ── DB / Storage client ───────────────────────────────────────────────────────
 
@@ -532,6 +537,14 @@ def upload_bytes_to_r2(data: bytes, r2_key: str, content_type: str) -> str:
     url = f"{R2_PUBLIC_BASE}/{r2_key}"
     record_media_asset(get_client(), MediaAsset(url, len(data), content_type))
     return url
+
+def list_r2_keys(prefix: str) -> set[str]:
+    """Every object key under [prefix] in the bucket (paginated)."""
+    keys: set[str] = set()
+    for page in get_r2_client().get_paginator("list_objects_v2").paginate(
+            Bucket=R2_BUCKET, Prefix=prefix):
+        keys.update(obj["Key"] for obj in page.get("Contents", []))
+    return keys
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -2622,9 +2635,17 @@ def tab_audio_tracks():
 
     if st.button("🚀 Upload to R2 + insert recordings", type="primary", key="track_batch_import_btn"):
         morshed_id = morshed_opts[batch_morshed_label]
+        type_key_by_id = {int(r["id"]): r["key"] for _, r in types_df.iterrows()}
         progress = st.progress(0)
         status = st.empty()
         errors = []
+        try:
+            # Everything already in this Morshed's folder, so no upload overwrites a file.
+            existing_keys = list_r2_keys(
+                f"{R2_AUDIO_TRACK_PREFIX}{morshed_folder(batch_morshed_label)}/")
+        except Exception as e:  # noqa: BLE001 — shown to the admin, batch not started
+            st.error(f"Couldn't list the Morshed's R2 folder, nothing uploaded: {e}")
+            return
         for i, (_, row) in enumerate(edited.iterrows()):
             fname = row["filename"]
             status.text(f"Importing {fname}…")
@@ -2636,8 +2657,10 @@ def tab_audio_tracks():
             data = file_map.get(fname, b"")
             try:
                 r2_key = audio_track_r2_key(
-                    R2_AUDIO_TRACK_PREFIX, type_id, morshed_id, fname)
+                    R2_AUDIO_TRACK_PREFIX, batch_morshed_label,
+                    type_key_by_id[type_id], existing_keys)
                 url = upload_bytes_to_r2(data, r2_key, "audio/mpeg")
+                existing_keys.add(r2_key)
                 get_client().table("movement_audio_track").insert({
                     "movement_type_id": type_id,
                     "morshed_id": morshed_id,
