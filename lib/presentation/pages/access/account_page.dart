@@ -17,7 +17,7 @@ import '../../../domain/entities/usage/usage_event.dart';
 import '../../usage/usage_scope.dart';
 
 /// The one screen after onboarding, in two tabs:
-///  - "Already a member": "Sign in with Steady" (terms are asked on the
+///  - "Already a member": "Enter with Steady" (terms are asked on the
 ///    next screen);
 ///  - "Join the Gowd": how to become a member, a link to Steady, and the
 ///    same sign-in button for when they come back. Store payment rules:
@@ -402,7 +402,7 @@ class _ActivateIntro extends StatelessWidget {
 const activateTitle = 'Activate and enter the Gowd';
 
 /// The main button on the account screen.
-const steadySignInLabel = 'Sign in with Steady';
+const steadySignInLabel = 'Enter with Steady';
 
 /// Opens the email + code forms under the Steady button.
 const otherWaysLabel = 'Other ways to sign in';
