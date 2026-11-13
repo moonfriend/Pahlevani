@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../../domain/repositories/audio_catalog_repository.dart';
+import '../../../domain/repositories/download_repository.dart';
+import '../../../domain/repositories/training_session_repository.dart';
+import '../../bloc/download/media_download_cubit.dart';
+import '../../bloc/download/session_download_level_cubit.dart';
+import '../../widgets/download/media_download_dialog.dart';
 
 import '../../../core/app_links.dart';
 import '../../../core/di/dependency_injection.dart';
@@ -35,17 +42,35 @@ import '../../widgets/usage/tap_probe_ids.dart';
 /// Opens [session]'s preview — the way into every session. Provides the
 /// app-wide morshed choice to the new route (the shell's providers don't
 /// reach pushed routes).
+/// Asks about the download first when the session isn't on the device
+/// (choosing a session is when the athlete decides), then opens the
+/// preview either way — "Not now" still lets them look at the moves.
 Future<void> openSessionPreview(BuildContext context, TrainingSession session,
-        {PreviewSource source = PreviewSource.other}) =>
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: AppRoutes.settings(AppRoutes.sessionPreview),
-        builder: (_) => BlocProvider.value(
-          value: getIt<AudioCatalogCubit>()..load(),
-          child: SessionPreviewPage(session: session, source: source),
+    {PreviewSource source = PreviewSource.other}) async {
+  await downloadSessionIfNeeded(context, session);
+  if (!context.mounted) return;
+  await Navigator.push(
+    context,
+    MaterialPageRoute(
+      settings: AppRoutes.settings(AppRoutes.sessionPreview),
+      builder: (_) => BlocProvider.value(
+        value: getIt<AudioCatalogCubit>()..load(),
+        child: SessionPreviewPage(
+          session: session,
+          source: source,
+          downloadLevel: kIsWeb ? null : () => _levelFromGetIt(session.id),
         ),
       ),
+    ),
+  );
+}
+
+SessionDownloadLevelCubit _levelFromGetIt(int sessionId) =>
+    SessionDownloadLevelCubit(
+      sessionId: sessionId,
+      sessionRepository: getIt<TrainingSessionRepository>(),
+      audioCatalogRepository: getIt<AudioCatalogRepository>(),
+      downloadRepository: getIt<DownloadRepository>(),
     );
 
 /// What you are about to do, and with which morshed: the session's header
@@ -62,9 +87,14 @@ class SessionPreviewPage extends StatefulWidget {
       {super.key,
       required this.session,
       this.source = PreviewSource.other,
+      this.downloadLevel,
       this.onStart});
 
   final TrainingSession session;
+
+  /// Builds the "Audio only on this phone · Download more" line's cubit;
+  /// null hides the line (web streams, nothing to download).
+  final SessionDownloadLevelCubit Function()? downloadLevel;
 
   /// Where the preview was opened from, for the usage study.
   final PreviewSource source;
@@ -85,12 +115,16 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
   /// Kept from initState: dispose can't look up the context.
   late final UsageTracker _usage;
 
+  /// What of the session is on the device (null: line hidden).
+  SessionDownloadLevelCubit? _downloadLevel;
+
   int get _sessionId => widget.session.id;
 
   @override
   void initState() {
     super.initState();
     _usage = context.usage;
+    _downloadLevel = widget.downloadLevel?.call()?..load();
     final moves = context
             .read<TrainingSessionCubit>()
             .getSessionDetail(_sessionId)
@@ -103,6 +137,7 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
 
   @override
   void dispose() {
+    _downloadLevel?.close();
     _left(PreviewExit.back);
     super.dispose();
   }
@@ -132,6 +167,17 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
     } else {
       startSession(context, widget.session, mode);
     }
+  }
+
+  /// "Download more": the bigger tiers, then refresh the line.
+  Future<void> _downloadMore() async {
+    await showMediaDownloadDialog(
+      context,
+      target: SessionDownloadTarget(_sessionId),
+      title: widget.session.title,
+      offerMore: true,
+    );
+    await _downloadLevel?.load();
   }
 
   Future<void> _openMove(ItemDetail detail, int position) {
@@ -187,6 +233,12 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.session.needsMeel) const _MeelGuide(),
+        if (_downloadLevel case final level?)
+          BlocBuilder<SessionDownloadLevelCubit, SessionDownloadLevel>(
+            bloc: level,
+            builder: (_, l) =>
+                _DownloadMoreLine(level: l, onDownloadMore: _downloadMore),
+          ),
         TapProbe(
             id: TapProbeIds.previewWarmupNote,
             child: Text('Warm up first, and stop if anything hurts.',
@@ -325,6 +377,36 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
           ],
         );
       }),
+    );
+  }
+}
+
+/// "Audio only on this phone · Download more" — a second chance for an
+/// athlete who chose a smaller download. Hidden when nothing is downloaded
+/// (Start asks then) or everything is.
+class _DownloadMoreLine extends StatelessWidget {
+  const _DownloadMoreLine({required this.level, required this.onDownloadMore});
+  final SessionDownloadLevel level;
+  final VoidCallback onDownloadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final onDevice = level.onDevice;
+    if (onDevice == null || level.next == null) return const SizedBox.shrink();
+    final colors = Theme.of(context).extension<KashiColors>()!;
+    final style =
+        KashiTextStyles.ui.copyWith(fontSize: 12.5, color: colors.textMuted);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('${tierLabel(onDevice)} on this phone', style: style),
+        TextButton(
+          onPressed: onDownloadMore,
+          style: TextButton.styleFrom(textStyle: style),
+          child: const Text('Download more'),
+        ),
+      ],
     );
   }
 }

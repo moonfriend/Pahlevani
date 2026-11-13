@@ -536,23 +536,29 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('starting an undownloaded session asks to download it first',
+    testWidgets('choosing an undownloaded session asks to download it first',
         (tester) async {
       await openList(tester);
-      await startFromPreview(tester);
+      await tester.tap(find.text('Session A'));
+      await tester.pumpAndSettle();
 
       expect(find.text(question), findsOneWidget);
+      expect(find.byType(SessionPreviewPage), findsNothing);
       expect(find.byType(AudioPlayerPage), findsNothing);
     });
 
-    testWidgets('"Not now" stays on the list (no streaming playback)',
+    testWidgets('"Not now" opens the preview; Start asks again (no streaming)',
         (tester) async {
       await openList(tester);
-      await startFromPreview(tester);
+      await tester.tap(find.text('Session A'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
 
       expect(find.byType(SessionPreviewPage), findsOneWidget);
+      await tester.tap(find.text('Start the Training'));
+      await tester.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
       expect(find.byType(AudioPlayerPage), findsNothing);
     });
 

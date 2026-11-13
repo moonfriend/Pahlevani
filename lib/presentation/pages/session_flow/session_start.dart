@@ -16,26 +16,37 @@ import '../../usage/app_routes.dart';
 const _downloadQuestion =
     'Are you ready to download all the data of this training session?';
 
-/// Starts [session] in [mode]: the one way into the player.
+/// Asks to download [session] when its media isn't on the device yet.
+/// True when it is there now (or on web, which streams instead).
 ///
 /// Media is downloaded completely before a session is first played — no
-/// streaming — so an undownloaded session asks first (web has no local
-/// storage and streams instead). Afterwards the download statuses are
-/// refreshed so the list's badges follow.
+/// streaming. Asked when a session is chosen, and again at Start if the
+/// athlete said "Not now". Afterwards the download statuses are refreshed
+/// so the list's badges follow.
+Future<bool> downloadSessionIfNeeded(
+    BuildContext context, TrainingSession session) async {
+  final sessions = context.read<TrainingSessionCubit>();
+  if (kIsWeb ||
+      sessions.downloadStatusOf(session.id) == DownloadStatus.downloaded) {
+    return true;
+  }
+  final done = await showMediaDownloadDialog(
+    context,
+    target: SessionDownloadTarget(session.id),
+    title: session.title,
+    message: _downloadQuestion,
+  );
+  if (done) await sessions.loadInitialStatuses();
+  return done;
+}
+
+/// Starts [session] in [mode]: the one way into the player. An
+/// undownloaded session asks first ([downloadSessionIfNeeded]).
 Future<void> startSession(
     BuildContext context, TrainingSession session, PlayerMode mode) async {
   final sessions = context.read<TrainingSessionCubit>();
-  if (!kIsWeb &&
-      sessions.downloadStatusOf(session.id) != DownloadStatus.downloaded) {
-    final done = await showMediaDownloadDialog(
-      context,
-      target: SessionDownloadTarget(session.id),
-      title: session.title,
-      message: _downloadQuestion,
-    );
-    if (!done || !context.mounted) return;
-    await sessions.loadInitialStatuses();
-    if (!context.mounted) return;
+  if (!await downloadSessionIfNeeded(context, session) || !context.mounted) {
+    return;
   }
   await Navigator.push(
     context,
