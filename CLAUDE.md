@@ -225,7 +225,7 @@ lib/
                      (SessionPlayerCubit, MoveProgressCubit) + pages/player/ — see "Data flow (playing a session)"
 
 test/                mirrors lib/; shared fakes in test/fakes/ (no credentials needed)
-supabase/migrations/ numbered SQL — next free number is 0054 (0047/0048 = Release 1 legacy read bridge + cutover, see scripts/db/rehearse_prod_migrations.sh; 0049 = terms version setting; 0050 = audio variants; 0051/0052 = usage study, docs/usage_study/; 0053 = Steady memberships); never reuse a number
+supabase/migrations/ numbered SQL — next free number is 0055 (0047/0048 = Release 1 legacy read bridge + cutover, see scripts/db/rehearse_prod_migrations.sh; 0049 = terms version setting; 0050 = audio variants; 0051/0052 = usage study, docs/usage_study/; 0053 = Steady memberships; 0054 = Path progress); never reuse a number
 scripts/             admin.py (Streamlit admin), with_admin_creds.sh, wt.sh (worktrees), one-off tools
 docs/                plans and runbooks
 ```
@@ -295,9 +295,10 @@ Zoorkhaneh modes, exercise demo videos with audio "sarzarb" anchor sync, offline
 Morshed (audio recording) choice, training history + tracked rep counts, auth (Supabase +
 Google, invite codes), trainer session assignment, version gate, web build (Cloudflare).
 
-Deliberately **not** on `main` yet (still in development): the **Path** progression backbone
-(`feat/path-backbone`) and the **Fitness Test** module (`feat/fitness-test`), integrated together
-on `integrate/path-fitness`. Don't build on them from `main`-based branches.
+The **Path** (7khan) and **Fitness Test** code is on `main` but hidden (see
+`docs/hidden_features.md`). The Path is being brought back on `feat/path-7khan`: a tab behind
+`ReleaseFeatures.path`, progress on the server (migration 0054), admin-authored stops with
+uploaded videos. The map's real design comes later.
 
 Next up:
 - **Kashi UX redesign** on `new-ux-design` — done step by step with the user. Design source

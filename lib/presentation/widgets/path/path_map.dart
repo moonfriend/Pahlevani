@@ -290,8 +290,13 @@ class _YouAreHere extends StatelessWidget {
           color: colors.scene700,
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Text('YOU ARE HERE',
-            style: KashiTextStyles.label.copyWith(color: colors.reward)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('YOU ARE HERE',
+              maxLines: 1,
+              softWrap: false,
+              style: KashiTextStyles.label.copyWith(color: colors.reward)),
+        ),
       ),
     );
   }

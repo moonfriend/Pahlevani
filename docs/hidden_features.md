@@ -17,6 +17,7 @@ switches. Flip one to `true` to bring its feature back.
 | `progressTab` | The Progress tab: shamseh, calendar, counted moves | `pages/progress/`, wired in `pages/shell/main_tabs.dart` |
 | `shamseh` | The shamseh on the Complete screen (one tile per session). Release 1 shows today as a starred calendar day instead | `pages/session_flow/complete_page.dart` (`showShamseh`), `widgets/kashi/shamseh.dart` |
 | `moveVariations` | Lighter/Harder on the learning card; the card shows the session's reps instead | `pages/library/learning_card_page.dart` (`LearningCardPage.showVariations`) |
+| `path` | **ON for testing (2026-11-14).** The Path (7khan) tab: a winding map of the admin's stops, progress saved on the server (`path_item_progress`, migration 0054), finished sessions counted on it, no lock yet. Decide before releasing | `pages/path/`, `widgets/path/path_map.dart`, wired in `pages/shell/main_tabs.dart`; the session count in `training_session_player_page.dart` (`_recordOnPath`) |
 | `repLogging` | The Rep log after each counted move, then the reps on Complete and in history. Counted (tracked) moves still show the rep counter without it | `SessionPlayerCubit` (`repLogging` param), `AudioPlayerPage.repLogging`, `pages/session_flow/rep_log_page.dart`. The first update replaces it with Shena/Meel totals on Complete. |
 
 ## Removed from Home (restore from git)
@@ -38,8 +39,9 @@ Commit `f1fe3c8` ("curated Home") took these tiles off Home. Restore them from
 no longer reachable from the app. Its widget tests still run. It is the only
 entry point for these features, so they are hidden with it:
 
-- **Path** (`pages/path/`, `PathCubit`) and **Fitness test** (`lib/features/fitness_test/`),
-  from the list's header menu.
+- **Fitness test** (`lib/features/fitness_test/`), from the list's header menu.
+  (The **Path** is also still in that menu, but has its own tab now: see the
+  `path` switch above.)
 - **Training history** (`pages/tracking/training_history_page.dart`), from the header menu.
 - **The old sign-in screens**, from the header menu: `pages/auth/auth_page.dart`
   (username + Google), `invite_code_signup_page.dart` (username accounts) and
