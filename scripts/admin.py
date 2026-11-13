@@ -46,6 +46,7 @@ from movement_learning_content import (
     variations_from_rows,
 )
 from morshed_admin import audio_track_r2_key, default_recording, set_default_morshed
+from path_admin import PATH_VIDEO_TYPES, path_video_content_type, path_video_r2_key
 from activation_gate import Activation, LockedScreen, TermsSetting, activations_csv
 from home_announcement import HomeAnnouncement
 from usage_study import RQ_VIEWS, first_use_steps, group_visits, timeline_lines
@@ -110,6 +111,7 @@ R2_VIDEO_PREFIX = "video/movements/"
 R2_VIDEO_POSTER_PREFIX = "images/posters/"
 R2_IMAGE_MOVEMENT_PREFIX = "images/movements/"
 R2_AUDIO_TRACK_PREFIX = "audio/movement_tracks/"
+R2_PATH_VIDEO_PREFIX = "video/path/"
 
 # ── DB / Storage client ───────────────────────────────────────────────────────
 
@@ -1724,7 +1726,9 @@ def _pb_load_items(node_id: int):
 
 def tab_path():
     st.header("Path")
-    st.caption("Design the Godar / Milestone sequence athletes progress through.")
+    st.caption("Design the Godar / Milestone sequence athletes progress through. "
+               "The app shows the stops top to bottom in this order; every new "
+               "user starts on the first one (node 0, the pre-entry stop).")
 
     if st.button("↺ Reload", key="pb_reload"):
         bust_cache()
@@ -2101,30 +2105,36 @@ def tab_path():
                 st.rerun()
 
     elif add_kind == "Video":
-        c_url, c_vtitle, c_add = st.columns([3, 3, 1])
-        v_url = c_url.text_input(
-            "Video URL", key=f"pb_add_video_url_{node_id}",
-            label_visibility="collapsed", placeholder="Video URL",
-        )
-        v_title = c_vtitle.text_input(
+        # Uploaded straight to R2 (new key each time, see path_video_r2_key);
+        # the item itself is stored with "Save items" above.
+        v_title = st.text_input(
             "Video title", key=f"pb_add_video_title_{node_id}",
-            label_visibility="collapsed", placeholder="Title (optional)",
+            placeholder="Title (optional)",
         )
-        if c_add.button("＋ Add", key=f"pb_add_video_btn_{node_id}"):
-            if not v_url.strip():
-                st.warning("A URL is required.")
-            else:
-                items.append({
-                    "id": None, "item_type": "video", "training_session_id": None,
-                    "repeat_count": 1, "video_url": v_url.strip(), "video_title": v_title.strip(),
-                    "quote_text": "", "quote_author": "", "uid": uuid.uuid4().hex[:8],
-                })
-                st.session_state[_PB_ITEMS] = items
-                st.session_state[_PB_PENDING_ITEM_RESET] = {
-                    "node_id": node_id,
-                    "keys": [f"pb_add_video_url_{node_id}", f"pb_add_video_title_{node_id}"],
-                }
-                st.rerun()
+        v_file = st.file_uploader(
+            "Video file", type=PATH_VIDEO_TYPES,
+            key=f"pb_add_video_file_{node_id}",
+        )
+        if st.button("📤 Upload & add", key=f"pb_add_video_btn_{node_id}",
+                     disabled=v_file is None):
+            with st.spinner("Uploading video…"):
+                v_url = upload_bytes_to_r2(
+                    v_file.getvalue(),
+                    path_video_r2_key(R2_PATH_VIDEO_PREFIX, node_id, v_file.name),
+                    path_video_content_type(v_file.name),
+                )
+            items.append({
+                "id": None, "item_type": "video", "training_session_id": None,
+                "repeat_count": 1, "video_url": v_url,
+                "video_title": v_title.strip() or Path(v_file.name).stem,
+                "quote_text": "", "quote_author": "", "uid": uuid.uuid4().hex[:8],
+            })
+            st.session_state[_PB_ITEMS] = items
+            st.session_state[_PB_PENDING_ITEM_RESET] = {
+                "node_id": node_id, "keys": [f"pb_add_video_title_{node_id}"],
+            }
+            st.success("Uploaded. Press 💾 Save items to keep it.")
+            st.rerun()
 
     else:  # Quote
         q_text = st.text_area("Quote text", key=f"pb_add_quote_text_{node_id}")
