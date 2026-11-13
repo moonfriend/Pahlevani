@@ -1,8 +1,18 @@
-/// Tracks which path items the athlete has marked done. Local-only for now
-/// (not synced to Supabase) — deliberately narrow so a sync method could be
-/// added later without reshaping this interface.
-abstract class PathProgressRepository {
-  Future<Set<int>> getCompletedItemIds();
+import 'package:pahlevani/domain/entities/path/path_progress.dart';
 
-  Future<void> setItemCompleted(int itemId, bool completed);
+/// The signed-in user's path progress. The server (`path_item_progress`) is
+/// the source of truth; the device keeps a copy so the path still shows
+/// progress offline, and queues counts it couldn't send yet. Signed out
+/// there is no progress.
+abstract class PathProgressRepository {
+  /// This device's copy — fast, no network.
+  Future<PathProgress> getProgress();
+
+  /// Sends queued counts, then reads the server's progress and returns it.
+  /// Throws if the server can't be reached.
+  Future<PathProgress> syncFromRemote();
+
+  /// Saves [count] for [itemId] on the device, then sends it to the server.
+  /// A failed send is queued for the next [syncFromRemote], not thrown.
+  Future<void> setDoneCount(int itemId, int count);
 }

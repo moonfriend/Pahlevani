@@ -29,16 +29,16 @@ PathDetail _buildPath() => const PathDetail(
           items: [
             QuotePathItem(id: 100, text: 'Strength through discipline.'),
             QuotePathItem(id: 101, text: 'A second quote.'),
+            SessionPathItem(id: 102, trainingSessionId: 1, repeatCount: 3),
           ],
         ),
       ],
     );
 
-(Widget, PathCubit) _buildHarness({Set<int> completedItemIds = const {}}) {
+(Widget, PathCubit) _buildHarness({Map<int, int> counts = const {}}) {
   final pathCubit = PathCubit(
     pathRepository: FakePathRepository(_buildPath()),
-    progressRepository:
-        FakePathProgressRepository(completedItemIds: completedItemIds),
+    progressRepository: FakePathProgressRepository(counts: counts),
   );
   final trainingSessionCubit = TrainingSessionCubit(
     sessionRepository: FakeTrainingSessionRepository(buildTestSnapshot()),
@@ -72,7 +72,7 @@ void main() {
   });
 
   testWidgets('reflects already-completed items as checked', (tester) async {
-    final (widget, cubit) = _buildHarness(completedItemIds: {100});
+    final (widget, cubit) = _buildHarness(counts: {100: 1});
     await cubit.initialize();
     await tester.pumpWidget(widget);
     await tester.pump();
@@ -94,6 +94,20 @@ void main() {
     await tester.pump();
 
     final uiModel = (cubit.state as PathLoaded).uiModel;
-    expect(uiModel.completedItemIds, contains(100));
+    expect(uiModel.progress.doneCount(100), 1);
+  });
+
+  testWidgets(
+      'a session item shows how often it is done and has no tick box — '
+      'finished sessions count it', (tester) async {
+    final (widget, cubit) = _buildHarness(counts: {102: 1});
+    await cubit.initialize();
+    await tester.pumpWidget(widget);
+    await tester.pump();
+
+    expect(find.textContaining('3x '), findsOneWidget);
+    expect(find.text('1 of 3 done'), findsOneWidget);
+    // Only the two quotes have a tick box.
+    expect(find.byType(Checkbox), findsNWidgets(2));
   });
 }

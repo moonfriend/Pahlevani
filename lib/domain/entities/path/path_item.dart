@@ -1,10 +1,18 @@
 /// One checklist entry on a [PathNode] — a training session (done
 /// [SessionPathItem.repeatCount] times), a video, or a quote. `id` is the
-/// real `path_node_item.id` and is what local progress tracking keys off.
+/// real `path_node_item.id` and is what progress (`path_item_progress`) keys off.
 sealed class PathItem {
   const PathItem();
 
   int get id;
+
+  /// How often the item has to be done to count as done: a session its
+  /// [SessionPathItem.repeatCount] times (at least once), anything else once.
+  int get requiredCount => switch (this) {
+        SessionPathItem(:final repeatCount) =>
+          repeatCount < 1 ? 1 : repeatCount,
+        VideoPathItem() || QuotePathItem() => 1,
+      };
 }
 
 class SessionPathItem extends PathItem {

@@ -21,6 +21,7 @@ import '../../domain/repositories/media_size_repository.dart';
 import '../../data/datasources/audio_catalog/audio_catalog_remote_datasource.dart';
 import '../../data/datasources/path/path_local_database.dart';
 import '../../data/datasources/path/path_progress_local_database.dart';
+import '../../data/datasources/path/path_progress_remote_datasource.dart';
 import '../../data/datasources/path/path_remote_datasource.dart';
 import '../../data/datasources/activation/activation_remote_datasource.dart';
 import '../../data/datasources/announcement/announcement_remote_datasource.dart';
@@ -53,6 +54,7 @@ import '../../domain/repositories/download_repository.dart';
 import '../../domain/repositories/learnt_exercises_repository.dart';
 import '../../domain/repositories/path/path_progress_repository.dart';
 import '../../domain/repositories/path_repository.dart';
+import '../../domain/usecases/path/record_session_on_path.dart';
 import '../../domain/repositories/activation_repository.dart';
 import '../../domain/repositories/announcement_repository.dart';
 import '../../domain/repositories/onboarding_repository.dart';
@@ -131,9 +133,19 @@ class DependencyInjection {
     );
     getIt.registerLazySingleton<PathProgressLocalDatabase>(
         () => PathProgressLocalDatabase());
+    getIt.registerLazySingleton<PathProgressRemoteDataSource>(
+        () => PathProgressRemoteDataSourceImpl());
     getIt.registerLazySingleton<PathProgressRepository>(
       () => PathProgressRepositoryImpl(
         localDatabase: getIt<PathProgressLocalDatabase>(),
+        remoteDataSource: getIt<PathProgressRemoteDataSource>(),
+        currentUserId: () => getIt<AuthRepository>().currentUser?.id,
+      ),
+    );
+    getIt.registerLazySingleton<RecordSessionOnPath>(
+      () => RecordSessionOnPath(
+        pathRepository: getIt<PathRepository>(),
+        progressRepository: getIt<PathProgressRepository>(),
       ),
     );
     getIt.registerLazySingleton<PathCubit>(

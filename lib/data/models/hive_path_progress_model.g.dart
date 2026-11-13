@@ -21,19 +21,25 @@ class HivePathItemCompletionAdapter
       pathItemId: fields[0] as int,
       completed: fields[1] as bool,
       completedAtMillis: fields[2] as int?,
+      doneCount: fields[3] as int?,
+      pending: fields[4] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, HivePathItemCompletion obj) {
     writer
-      ..writeByte(3)
+      ..writeByte(5)
       ..writeByte(0)
       ..write(obj.pathItemId)
       ..writeByte(1)
       ..write(obj.completed)
       ..writeByte(2)
-      ..write(obj.completedAtMillis);
+      ..write(obj.completedAtMillis)
+      ..writeByte(3)
+      ..write(obj.doneCount)
+      ..writeByte(4)
+      ..write(obj.pending);
   }
 
   @override

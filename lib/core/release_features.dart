@@ -18,4 +18,9 @@ abstract final class ReleaseFeatures {
   /// The shamseh on the Complete screen (one tile per session). Release 1
   /// marks the day in the calendar instead.
   static const shamseh = false;
+
+  /// The Path (7khan) tab: the stops from the admin's Path tab, progress
+  /// saved on the server, finished sessions counted on it. ON for testing
+  /// before the release; no stop is locked yet. Decide before releasing.
+  static const path = true;
 }

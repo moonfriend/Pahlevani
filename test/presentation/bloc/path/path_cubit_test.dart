@@ -3,6 +3,7 @@ import 'package:pahlevani/domain/entities/path/path_detail.dart';
 import 'package:pahlevani/domain/entities/path/path_item.dart';
 import 'package:pahlevani/domain/entities/path/path_node.dart';
 import 'package:pahlevani/domain/entities/path/path_node_kind.dart';
+import 'package:pahlevani/domain/entities/path/path_progress.dart';
 import 'package:pahlevani/domain/usecases/path/path_node_status.dart';
 import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 
@@ -23,31 +24,53 @@ PathDetail _buildPath() => const PathDetail(
             QuotePathItem(id: 101, text: 'Quote 2'),
           ],
         ),
+        PathNode(
+          id: 11,
+          kind: PathNodeKind.milestone,
+          position: 1,
+          title: 'Khan One',
+          items: [
+            SessionPathItem(id: 110, trainingSessionId: 7, repeatCount: 2),
+          ],
+        ),
       ],
     );
+
+PathUiModel _ui(PathCubit cubit) => (cubit.state as PathLoaded).uiModel;
 
 void main() {
   group('PathCubit.initialize', () {
     test('loads the cached path and progress, emits Loaded', () async {
       final repo = FakePathRepository(_buildPath());
-      final progressRepo = FakePathProgressRepository(completedItemIds: {100});
+      final progressRepo = FakePathProgressRepository(counts: {100: 1});
       final cubit =
           PathCubit(pathRepository: repo, progressRepository: progressRepo);
       addTearDown(cubit.close);
 
       await cubit.initialize();
 
-      final state = cubit.state;
-      expect(state, isA<PathLoaded>());
-      final uiModel = (state as PathLoaded).uiModel;
-      expect(uiModel.path?.nodes, hasLength(1));
-      expect(uiModel.completedItemIds, {100});
+      final uiModel = _ui(cubit);
+      expect(uiModel.path?.nodes, hasLength(2));
+      expect(uiModel.progress, PathProgress(const {100: 1}));
       expect(uiModel.nodeStatuses[10], PathNodeStatus.inProgress);
     });
 
-    test('background sync re-emits once syncFromRemote resolves', () async {
+    test('a new user is on node 0', () async {
+      final cubit = PathCubit(
+        pathRepository: FakePathRepository(_buildPath()),
+        progressRepository: FakePathProgressRepository(),
+      );
+      addTearDown(cubit.close);
+
+      await cubit.initialize();
+
+      expect(_ui(cubit).currentNodeId, 10);
+    });
+
+    test('background sync brings the server progress and re-emits', () async {
       final repo = FakePathRepository(_buildPath());
-      final progressRepo = FakePathProgressRepository();
+      final progressRepo =
+          FakePathProgressRepository(serverCounts: {100: 1, 101: 1});
       final cubit =
           PathCubit(pathRepository: repo, progressRepository: progressRepo);
       addTearDown(cubit.close);
@@ -56,7 +79,9 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(repo.syncFromRemoteCallCount, 1);
-      expect(cubit.state, isA<PathLoaded>());
+      expect(progressRepo.syncCallCount, 1);
+      expect(_ui(cubit).nodeStatuses[10], PathNodeStatus.done);
+      expect(_ui(cubit).currentNodeId, 11);
     });
 
     test('emits Error with a usable uiModel when the repository throws',
@@ -74,53 +99,71 @@ void main() {
     });
   });
 
-  group('PathCubit.toggleItemCompleted', () {
-    test('marks an incomplete item done and updates node status', () async {
-      final repo = FakePathRepository(_buildPath());
+  group('PathCubit.toggleItemDone', () {
+    test('marks an item done, saves it and updates the node status', () async {
       final progressRepo = FakePathProgressRepository();
-      final cubit =
-          PathCubit(pathRepository: repo, progressRepository: progressRepo);
+      final cubit = PathCubit(
+        pathRepository: FakePathRepository(_buildPath()),
+        progressRepository: progressRepo,
+      );
       addTearDown(cubit.close);
       await cubit.initialize();
 
-      await cubit.toggleItemCompleted(100);
+      await cubit.toggleItemDone(100);
 
-      final uiModel = (cubit.state as PathLoaded).uiModel;
-      expect(uiModel.completedItemIds, contains(100));
-      expect(progressRepo.completedItemIds, contains(100));
-      expect(uiModel.nodeStatuses[10], PathNodeStatus.inProgress);
+      expect(_ui(cubit).progress.doneCount(100), 1);
+      expect(progressRepo.counts[100], 1);
+      expect(_ui(cubit).nodeStatuses[10], PathNodeStatus.inProgress);
     });
 
     test('toggling twice marks it done then not-done again', () async {
-      final repo = FakePathRepository(_buildPath());
       final progressRepo = FakePathProgressRepository();
-      final cubit =
-          PathCubit(pathRepository: repo, progressRepository: progressRepo);
+      final cubit = PathCubit(
+        pathRepository: FakePathRepository(_buildPath()),
+        progressRepository: progressRepo,
+      );
       addTearDown(cubit.close);
       await cubit.initialize();
 
-      await cubit.toggleItemCompleted(100);
-      await cubit.toggleItemCompleted(100);
+      await cubit.toggleItemDone(100);
+      await cubit.toggleItemDone(100);
 
-      final uiModel = (cubit.state as PathLoaded).uiModel;
-      expect(uiModel.completedItemIds, isNot(contains(100)));
-      expect(progressRepo.completedItemIds, isNot(contains(100)));
+      expect(_ui(cubit).progress.doneCount(100), 0);
+      expect(progressRepo.counts[100], 0);
     });
 
-    test('all items completed derives node status done', () async {
-      final repo = FakePathRepository(_buildPath());
-      final progressRepo = FakePathProgressRepository();
-      final cubit =
-          PathCubit(pathRepository: repo, progressRepository: progressRepo);
+    test('finishing every item of node 0 moves the marker to the next stop',
+        () async {
+      final cubit = PathCubit(
+        pathRepository: FakePathRepository(_buildPath()),
+        progressRepository: FakePathProgressRepository(),
+      );
       addTearDown(cubit.close);
       await cubit.initialize();
 
-      await cubit.toggleItemCompleted(100);
-      await cubit.toggleItemCompleted(101);
+      await cubit.toggleItemDone(100);
+      await cubit.toggleItemDone(101);
 
-      final uiModel = (cubit.state as PathLoaded).uiModel;
-      expect(uiModel.nodeStatuses[10], PathNodeStatus.done);
+      expect(_ui(cubit).nodeStatuses[10], PathNodeStatus.done);
+      expect(_ui(cubit).currentNodeId, 11);
     });
+  });
+
+  test('reloadProgress picks up a count saved elsewhere (a finished session)',
+      () async {
+    final progressRepo = FakePathProgressRepository();
+    final cubit = PathCubit(
+      pathRepository: FakePathRepository(_buildPath()),
+      progressRepository: progressRepo,
+    );
+    addTearDown(cubit.close);
+    await cubit.initialize();
+
+    await progressRepo.setDoneCount(110, 1);
+    await cubit.reloadProgress();
+
+    expect(_ui(cubit).progress.doneCount(110), 1);
+    expect(_ui(cubit).nodeStatuses[11], PathNodeStatus.inProgress);
   });
 }
 
