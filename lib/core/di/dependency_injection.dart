@@ -11,6 +11,7 @@ import '../../data/datasources/usage/usage_event_queue.dart';
 import '../../data/datasources/usage/usage_remote_datasource.dart';
 import '../../data/services/usage/recording_usage_tracker.dart';
 import '../../domain/services/usage_tracker.dart';
+import '../utils/app_foreground.dart';
 import '../utils/app_logger.dart';
 
 import '../../data/repositories_impl/download_preferences_repository_impl.dart';
@@ -95,8 +96,9 @@ class DependencyInjection {
 
     getIt.registerLazySingleton<Dio>(() => Dio());
 
-    getIt.registerLazySingleton<TrainingSessionLocalDataSource>(
-        () => TrainingSessionLocalDataSourceImpl(dio: getIt<Dio>()));
+    getIt.registerLazySingleton<TrainingSessionLocalDataSource>(() =>
+        TrainingSessionLocalDataSourceImpl(
+            dio: getIt<Dio>(), waitUntilForeground: waitUntilAppInForeground));
     getIt.registerLazySingleton<TrainingSessionRemoteDataSource>(
         () => TrainingSessionRemoteDataSourceImpl());
     getIt.registerLazySingleton<TrainingSessionLocalDatabase>(
