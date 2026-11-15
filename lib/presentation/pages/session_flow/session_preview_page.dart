@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../../domain/repositories/audio_catalog_repository.dart';
+import '../../../core/utils/app_logger.dart';
+import '../../../domain/repositories/download_remover.dart';
 import '../../../domain/repositories/download_repository.dart';
 import '../../../domain/repositories/training_session_repository.dart';
 import '../../bloc/download/media_download_cubit.dart';
@@ -65,13 +67,17 @@ Future<void> openSessionPreview(BuildContext context, TrainingSession session,
   );
 }
 
-SessionDownloadLevelCubit _levelFromGetIt(int sessionId) =>
-    SessionDownloadLevelCubit(
-      sessionId: sessionId,
-      sessionRepository: getIt<TrainingSessionRepository>(),
-      audioCatalogRepository: getIt<AudioCatalogRepository>(),
-      downloadRepository: getIt<DownloadRepository>(),
-    );
+SessionDownloadLevelCubit _levelFromGetIt(int sessionId) {
+  final downloads = getIt<DownloadRepository>();
+  return SessionDownloadLevelCubit(
+    sessionId: sessionId,
+    sessionRepository: getIt<TrainingSessionRepository>(),
+    audioCatalogRepository: getIt<AudioCatalogRepository>(),
+    downloadRepository: downloads,
+    // The app's download repository also removes downloads.
+    remover: downloads is DownloadRemover ? downloads as DownloadRemover : null,
+  );
+}
 
 /// What you are about to do, and with which morshed: the session's header
 /// with a framed still, the morshed dropdown, the move list (a move a trainer
@@ -180,6 +186,37 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
     await _downloadLevel?.load();
   }
 
+  /// "Remove": asks, deletes the files, and refreshes the session list so
+  /// the cards and Start see it at once.
+  Future<void> _removeDownload() async {
+    final level = _downloadLevel;
+    if (level == null) return;
+    final sessions = context.read<TrainingSessionCubit>();
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove downloads?'),
+        content: Text('${widget.session.title}: its audio and videos are '
+            'deleted from this phone. You can download them again.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await level.remove();
+    } catch (e, st) {
+      AppLogger.e('Removing downloads failed', error: e, stackTrace: st);
+    }
+    await sessions.loadInitialStatuses();
+  }
+
   Future<void> _openMove(ItemDetail detail, int position) {
     _movesOpened++;
     context.usage.track(PreviewMoveOpened(
@@ -236,8 +273,10 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
         if (_downloadLevel case final level?)
           BlocBuilder<SessionDownloadLevelCubit, SessionDownloadLevel>(
             bloc: level,
-            builder: (_, l) =>
-                _DownloadMoreLine(level: l, onDownloadMore: _downloadMore),
+            builder: (_, l) => _DownloadMoreLine(
+                level: l,
+                onDownloadMore: _downloadMore,
+                onRemove: level.canRemove ? _removeDownload : null),
           ),
         TapProbe(
             id: TapProbeIds.previewWarmupNote,
@@ -381,18 +420,24 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
   }
 }
 
-/// "Audio only on this phone · Download more" — a second chance for an
-/// athlete who chose a smaller download. Hidden when nothing is downloaded
-/// (Start asks then) or everything is.
+/// "Audio only on this phone · Download more · Remove" — a second chance
+/// for an athlete who chose a smaller download, and a way to free the phone.
+/// Hidden when nothing is downloaded (Start asks then).
 class _DownloadMoreLine extends StatelessWidget {
-  const _DownloadMoreLine({required this.level, required this.onDownloadMore});
+  const _DownloadMoreLine(
+      {required this.level, required this.onDownloadMore, this.onRemove});
   final SessionDownloadLevel level;
   final VoidCallback onDownloadMore;
+
+  /// Null hides "Remove".
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final onDevice = level.onDevice;
-    if (onDevice == null || level.next == null) return const SizedBox.shrink();
+    if (onDevice == null || (level.next == null && onRemove == null)) {
+      return const SizedBox.shrink();
+    }
     final colors = Theme.of(context).extension<KashiColors>()!;
     final style =
         KashiTextStyles.ui.copyWith(fontSize: 12.5, color: colors.textMuted);
@@ -401,11 +446,18 @@ class _DownloadMoreLine extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text('${tierLabel(onDevice)} on this phone', style: style),
-        TextButton(
-          onPressed: onDownloadMore,
-          style: TextButton.styleFrom(textStyle: style),
-          child: const Text('Download more'),
-        ),
+        if (level.next != null)
+          TextButton(
+            onPressed: onDownloadMore,
+            style: TextButton.styleFrom(textStyle: style),
+            child: const Text('Download more'),
+          ),
+        if (onRemove case final remove?)
+          TextButton(
+            onPressed: remove,
+            style: TextButton.styleFrom(textStyle: style),
+            child: const Text('Remove'),
+          ),
       ],
     );
   }

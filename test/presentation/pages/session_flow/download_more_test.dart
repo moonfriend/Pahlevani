@@ -126,6 +126,7 @@ void main() {
         sessionRepository: FakeTrainingSessionRepository(_snapshot()),
         audioCatalogRepository: _catalogRepo,
         downloadRepository: downloads,
+        remover: downloads,
       );
 
   Future<void> pumpPreview(WidgetTester tester, Set<String> local) async {
@@ -189,6 +190,38 @@ void main() {
     expect(find.text(tierLabelFor(DownloadTier.followAlong)), findsOneWidget);
     expect(find.text(tierLabelFor(DownloadTier.audio)), findsNothing,
         reason: 'audio is already on the phone: only bigger tiers');
+  });
+
+  testWidgets('a downloaded session offers to remove it', (tester) async {
+    await pumpPreview(tester, {_audio, _poster, _video});
+    expect(find.text('Remove'), findsOneWidget);
+  });
+
+  testWidgets('Remove asks first, then frees the phone', (tester) async {
+    await pumpPreview(tester, {_audio, _poster});
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove downloads?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+
+    expect(downloads.unmarked, [1]);
+    expect(downloads.removedUrls, containsAll([_audio, _poster]));
+    expect(find.text('Audio only on this phone'), findsNothing);
+    expect(sessions.downloadStatusOf(1), DownloadStatus.notDownloaded,
+        reason: 'the cards and Start see it at once');
+  });
+
+  testWidgets('Cancel keeps the download', (tester) async {
+    await pumpPreview(tester, {_audio, _poster});
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(downloads.unmarked, isEmpty);
+    expect(find.text('Audio only on this phone'), findsOneWidget);
   });
 }
 
