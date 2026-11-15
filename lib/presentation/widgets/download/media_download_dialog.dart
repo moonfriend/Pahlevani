@@ -16,6 +16,7 @@ import '../../usage/usage_scope.dart';
 
 /// Asks before downloading [target]'s media (showing the size, and for a
 /// session the tier choice), then downloads with a progress bar.
+/// [offerMore]: "download more" — only the tiers above what is on the device.
 ///
 /// Resolves to true once everything is on the device (downloaded now or
 /// already there), false if the athlete closed it without completing.
@@ -25,6 +26,7 @@ Future<bool> showMediaDownloadDialog(
   required MediaDownloadTarget target,
   required String title,
   String? message,
+  bool offerMore = false,
   MediaDownloadCubit Function()? createCubit,
 }) async {
   final completed = await showDialog<bool>(
@@ -32,9 +34,9 @@ Future<bool> showMediaDownloadDialog(
     routeSettings: AppRoutes.settings(AppRoutes.downloadDialog),
     barrierDismissible: false,
     builder: (_) => BlocProvider(
-      create: (_) =>
-          (createCubit?.call() ?? _cubitFromGetIt(target, context.usage))
-            ..load(),
+      create: (_) => (createCubit?.call() ??
+          _cubitFromGetIt(target, context.usage, offerMore: offerMore))
+        ..load(),
       child: _MediaDownloadDialog(title: title, message: message),
     ),
   );
@@ -42,10 +44,12 @@ Future<bool> showMediaDownloadDialog(
 }
 
 MediaDownloadCubit _cubitFromGetIt(
-        MediaDownloadTarget target, UsageTracker usage) =>
+        MediaDownloadTarget target, UsageTracker usage,
+        {bool offerMore = false}) =>
     MediaDownloadCubit(
       usage: usage,
       target: target,
+      offerMore: offerMore,
       sessionRepository: getIt<TrainingSessionRepository>(),
       audioCatalogRepository: getIt<AudioCatalogRepository>(),
       mediaSizeRepository: getIt<MediaSizeRepository>(),

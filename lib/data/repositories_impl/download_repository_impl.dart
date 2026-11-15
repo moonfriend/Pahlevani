@@ -8,10 +8,11 @@ import 'package:pahlevani/data/media_cache/media_cache_paths.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
 import 'package:pahlevani/core/utils/image_transform.dart';
 import 'package:pahlevani/data/datasources/training_session/training_session_local_datasource.dart';
+import 'package:pahlevani/domain/repositories/download_remover.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
 import 'package:pahlevani/presentation/pages/training_session/download_status.dart';
 
-class DownloadRepositoryImpl implements DownloadRepository {
+class DownloadRepositoryImpl implements DownloadRepository, DownloadRemover {
   final TrainingSessionLocalDataSource localDataSource;
 
   /// One download per cache path at a time; later callers for the same file
@@ -45,6 +46,19 @@ class DownloadRepositoryImpl implements DownloadRepository {
   @override
   Future<void> markTrainingSessionDownloaded(int sessionId) =>
       _saveDownloadStatus(sessionId, DownloadStatus.downloaded);
+
+  @override
+  Future<void> unmarkTrainingSessionDownloaded(int sessionId) =>
+      _saveDownloadStatus(sessionId, DownloadStatus.notDownloaded);
+
+  @override
+  Future<void> removeFiles(DownloadPlan plan) async {
+    final dir = await localDataSource.getMediaCacheDirectoryPath();
+    for (final f in plan.files) {
+      final file = File('$dir/${mediaCacheFileName(f.url, f.kind)}');
+      if (await file.exists()) await file.delete();
+    }
+  }
 
   @override
   Future<Set<String>> localUrlsIn(DownloadPlan plan) async {

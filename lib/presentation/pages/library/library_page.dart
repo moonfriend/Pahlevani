@@ -32,6 +32,7 @@ class LibraryPage extends StatelessWidget {
     this.sessions = const [],
     this.onOpenSession,
     this.onSessionMenu,
+    this.downloadedIds = const {},
   });
 
   /// One exercise per move (see `libraryMoves`).
@@ -44,6 +45,9 @@ class LibraryPage extends StatelessWidget {
 
   /// Long-press: the session's hidden menu (Zoorkhaneh mode).
   final ValueChanged<TrainingSession>? onSessionMenu;
+
+  /// Sessions on this phone: their cards show the mark.
+  final Set<int> downloadedIds;
 
   List<HomeSession> get _orderedSessions => [...sessions]..sort((a, b) {
       final pa = a.session.homePosition, pb = b.session.homePosition;
@@ -158,6 +162,7 @@ class LibraryPage extends StatelessWidget {
                           return SessionCard(
                             session: s,
                             compact: true,
+                            downloaded: downloadedIds.contains(s.session.id),
                             onOpen: () {
                               context.usage.track(LibrarySessionOpened(
                                   sessionId: s.session.id, position: i));

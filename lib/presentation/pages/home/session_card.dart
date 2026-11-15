@@ -4,6 +4,9 @@ import '../../../core/theme/kashi/kashi_colors.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
 import 'home_page.dart';
 
+/// The "on this phone" mark on session cards.
+const IconData sessionDownloadedIcon = Icons.download_done_rounded;
+
 /// A session as a compact card: title, length and moves, a play square,
 /// and NEEDS MEEL (set in admin) or NO EQUIPMENT. Home's small cards and the
 /// Library's session list. Long-press opens the session's hidden menu.
@@ -14,7 +17,8 @@ class SessionCard extends StatelessWidget {
       required this.compact,
       required this.onOpen,
       this.onPlay,
-      this.onMenu});
+      this.onMenu,
+      this.downloaded = false});
 
   final HomeSession session;
   final bool compact;
@@ -23,6 +27,9 @@ class SessionCard extends StatelessWidget {
   /// The ▶ button; defaults to [onOpen] (the study tells the two apart).
   final VoidCallback? onPlay;
   final VoidCallback? onMenu;
+
+  /// Shows the "on this phone" mark.
+  final bool downloaded;
 
   @override
   Widget build(BuildContext context) {
@@ -63,13 +70,24 @@ class SessionCard extends StatelessWidget {
                                 color: colors.textPrimary)
                             : KashiTextStyles.title.copyWith(
                                 fontSize: 20, color: colors.textPrimary)),
-                    Text(meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KashiTextStyles.ui.copyWith(
-                            fontSize: compact ? 11 : 12.5,
-                            fontWeight: FontWeight.w400,
-                            color: colors.textMuted)),
+                    Row(children: [
+                      if (downloaded) ...[
+                        Icon(sessionDownloadedIcon,
+                            size: compact ? 13 : 15,
+                            color: colors.textMuted,
+                            semanticLabel: 'On this phone'),
+                        const SizedBox(width: 3),
+                      ],
+                      Flexible(
+                        child: Text(meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: KashiTextStyles.ui.copyWith(
+                                fontSize: compact ? 11 : 12.5,
+                                fontWeight: FontWeight.w400,
+                                color: colors.textMuted)),
+                      ),
+                    ]),
                   ],
                 ),
               ),
