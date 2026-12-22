@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pahlevani/core/utils/app_logger.dart';
-import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
 import 'package:pahlevani/domain/entities/download/download_progress.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
@@ -10,9 +9,10 @@ import 'package:pahlevani/domain/repositories/download_preferences_repository.da
 import 'package:pahlevani/domain/repositories/download_repository.dart';
 import 'package:pahlevani/domain/repositories/media_size_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
-import 'package:pahlevani/domain/usecases/audio_catalog/effective_morshed.dart';
 import 'package:pahlevani/domain/usecases/download/build_download_plan.dart';
 import 'package:pahlevani/domain/usecases/download/estimate_download.dart';
+import 'package:pahlevani/domain/usecases/download/tier_on_device.dart';
+import 'package:pahlevani/presentation/bloc/download/session_download_plans.dart';
 import 'package:pahlevani/presentation/bloc/download/media_download_state.dart';
 import 'package:pahlevani/domain/entities/usage/usage_event.dart';
 import 'package:pahlevani/domain/services/usage_tracker.dart';
@@ -29,6 +29,7 @@ export 'media_download_state.dart';
 class MediaDownloadCubit extends Cubit<MediaDownloadState> {
   MediaDownloadCubit({
     required this.target,
+    this.offerMore = false,
     required TrainingSessionRepository sessionRepository,
     required AudioCatalogRepository audioCatalogRepository,
     required MediaSizeRepository mediaSizeRepository,
@@ -44,6 +45,10 @@ class MediaDownloadCubit extends Cubit<MediaDownloadState> {
         super(const MediaDownloadLoading());
 
   final MediaDownloadTarget target;
+
+  /// "Download more": offer only the tiers above what is on the device, and
+  /// ask even when the remembered tier is complete.
+  final bool offerMore;
   final TrainingSessionRepository _sessions;
   final AudioCatalogRepository _catalog;
   final MediaSizeRepository _sizes;
@@ -79,12 +84,31 @@ class MediaDownloadCubit extends Cubit<MediaDownloadState> {
       final remembered = target is SessionDownloadTarget
           ? await _prefs.getPreferredTier()
           : null;
-      final tiers = _plans.keys.toList();
       final estimates = {
-        for (final t in tiers)
+        for (final t in _plans.keys)
           t: estimateDownload(
               plan: _plans[t]!, alreadyLocal: local, sizes: _knownSizes),
       };
+      if (offerMore) {
+        final onDevice = tierOnDevice(_plans, local);
+        final more = [
+          for (final t in _plans.keys)
+            if (onDevice == null || t.index > onDevice.index) t,
+        ];
+        if (more.isEmpty) {
+          await _markDone();
+          emit(const MediaDownloadDone());
+          return;
+        }
+        emit(MediaDownloadReady(
+          tiers: more,
+          estimates: estimates,
+          selectedTier: more.first,
+          isFirstChoice: false,
+        ));
+        return;
+      }
+      final tiers = _plans.keys.toList();
       final selected = remembered ??
           (tiers.contains(suggestedTier) ? suggestedTier : tiers.first);
       if (target is SessionDownloadTarget &&
@@ -215,20 +239,10 @@ class MediaDownloadCubit extends Cubit<MediaDownloadState> {
               buildMorshedPackPlan(morshedId: morshedId, tracks: tracks),
         };
       case SessionDownloadTarget(:final sessionId):
-        final snapshot = await _sessions.getTrainingSessions();
-        final detail = buildSessionDetail(sessionId, snapshot);
-        final morshedId = effectiveMorshedId(
-          selectedId: await _catalog.getSelectedMorshedId(),
-          morsheds: await _catalog.getMorsheds(),
-        );
-        return {
-          for (final tier in DownloadTier.values)
-            tier: buildSessionDownloadPlan(
-                items: detail.items,
-                tracks: tracks,
-                morshedId: morshedId,
-                tier: tier),
-        };
+        return buildSessionDownloadPlans(
+            sessionId: sessionId,
+            sessionRepository: _sessions,
+            audioCatalogRepository: _catalog);
     }
   }
 

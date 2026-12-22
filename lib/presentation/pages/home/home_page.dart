@@ -17,6 +17,7 @@ import '../progress/calendar_month.dart';
 import '../../../domain/entities/info/info_link.dart';
 import 'home_lineup.dart';
 import 'session_card.dart';
+import '../training_session/download_status.dart';
 import '../../widgets/kashi/kashi_day_tile.dart';
 import '../../widgets/kashi/kashi_month_calendar.dart';
 import '../../widgets/kashi/kashi_info_tile.dart';
@@ -55,6 +56,24 @@ List<HomeSession> homeSessionsFrom(TrainingSessionState state) {
   ];
 }
 
+/// Sessions whose media is on this device (always empty on web, which
+/// never downloads), for the cards' "on this phone" mark.
+Set<int> downloadedSessionIdsFrom(TrainingSessionState state) {
+  final model = switch (state) {
+    TrainingSessionLoaded(:final uiModel) ||
+    TrainingSessionLoading(:final uiModel) ||
+    TrainingSessionError(:final uiModel) =>
+      uiModel,
+    TrainingSessionInitial() => null,
+  };
+  return {
+    for (final MapEntry(key: id, value: status)
+        in model?.downloadStatuses.entries ??
+            const <MapEntry<int, DownloadStatus>>[])
+      if (status == DownloadStatus.downloaded) id,
+  };
+}
+
 const _weekdays = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', //
   'Sunday',
@@ -81,6 +100,7 @@ class HomePage extends StatelessWidget {
     required this.onOpenSession,
     required this.onOpenCalendar,
     this.onSessionMenu,
+    this.downloadedIds = const {},
     this.infoLink,
     this.infoIsNew = false,
     this.onOpenInfo,
@@ -94,6 +114,9 @@ class HomePage extends StatelessWidget {
 
   /// Long-press on a session card: its hidden actions (Zoorkhaneh mode).
   final ValueChanged<TrainingSession>? onSessionMenu;
+
+  /// Sessions on this phone: their cards show the mark.
+  final Set<int> downloadedIds;
 
   /// The website page the info card links to; no card while null.
   final InfoLink? infoLink;
@@ -142,6 +165,7 @@ class HomePage extends StatelessWidget {
       child: _TodayCard(
         sessions: [if (lineup.main case final main?) main],
         tag: lineup.mainFromTrainer ? 'FROM YOUR TRAINER' : 'TODAY',
+        downloadedIds: downloadedIds,
         onOpen: (s, target) => open(s, 0, target),
         onMenu: menu,
       ),
@@ -151,6 +175,7 @@ class HomePage extends StatelessWidget {
       child: _SmallSessions(
         sessions: lineup.small,
         axis: layout.isPhone ? Axis.horizontal : Axis.vertical,
+        downloadedIds: downloadedIds,
         onOpen: (s, i, target) => open(s, i + 1, target),
         onMenu: menu,
       ),
@@ -329,9 +354,11 @@ class _TodayCard extends StatefulWidget {
       {required this.sessions,
       required this.tag,
       required this.onOpen,
-      required this.onMenu});
+      required this.onMenu,
+      this.downloadedIds = const {}});
 
   final List<HomeSession> sessions;
+  final Set<int> downloadedIds;
 
   /// The first page's label.
   final String tag;
@@ -392,6 +419,8 @@ class _TodayCardState extends State<_TodayCard> {
                           ? widget.tag
                           : 'SESSION ${i + 1} OF ${sessions.length}',
                       figure: _figureFor(i),
+                      downloaded:
+                          widget.downloadedIds.contains(sessions[i].session.id),
                       onOpen: () => widget.onOpen(
                           sessions[i].session, HomeCardTarget.card),
                       onStart: () => widget.onOpen(
@@ -454,9 +483,11 @@ class _TodayPage extends StatelessWidget {
     required this.onOpen,
     required this.onStart,
     this.onMenu,
+    this.downloaded = false,
   });
 
   final HomeSession session;
+  final bool downloaded;
   final String tag;
   final String figure;
   final VoidCallback onOpen;
@@ -546,13 +577,24 @@ class _TodayPage extends StatelessWidget {
                                       color: Colors.white)),
                             ),
                             const SizedBox(height: 6),
-                            Text(meta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: KashiTextStyles.ui.copyWith(
-                                    fontSize: wide ? 15 : 12.5,
-                                    fontWeight: FontWeight.w400,
-                                    color: const Color(0xFFCFDDFB))),
+                            Row(children: [
+                              if (downloaded) ...[
+                                Icon(sessionDownloadedIcon,
+                                    size: wide ? 17 : 14,
+                                    color: const Color(0xFFCFDDFB),
+                                    semanticLabel: 'On this phone'),
+                                const SizedBox(width: 4),
+                              ],
+                              Flexible(
+                                child: Text(meta,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: KashiTextStyles.ui.copyWith(
+                                        fontSize: wide ? 15 : 12.5,
+                                        fontWeight: FontWeight.w400,
+                                        color: const Color(0xFFCFDDFB))),
+                              ),
+                            ]),
                             SizedBox(height: wide ? 22 : 12),
                             SizedBox(
                               height: wide ? 48 : 40,
@@ -690,9 +732,11 @@ class _SmallSessions extends StatelessWidget {
     required this.axis,
     required this.onOpen,
     this.onMenu,
+    this.downloadedIds = const {},
   });
 
   final List<HomeSession> sessions;
+  final Set<int> downloadedIds;
   final Axis axis;
   final void Function(TrainingSession, int index, HomeCardTarget) onOpen;
   final ValueChanged<TrainingSession>? onMenu;
@@ -710,6 +754,7 @@ class _SmallSessions extends StatelessWidget {
             child: SessionCard(
               session: s,
               compact: true,
+              downloaded: downloadedIds.contains(s.session.id),
               onOpen: () => onOpen(s.session, i, HomeCardTarget.card),
               onPlay: () => onOpen(s.session, i, HomeCardTarget.startButton),
               onMenu: onMenu == null ? null : () => onMenu!(s.session),

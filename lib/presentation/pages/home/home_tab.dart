@@ -71,6 +71,7 @@ class HomeTab extends StatelessWidget {
       BlocBuilder<AnnouncementCubit, AnnouncementState>(
         builder: (context, announcement) => HomePage(
           sessions: homeSessionsFrom(state),
+          downloadedIds: downloadedSessionIdsFrom(state),
           onOpenSession: (s) => _openSession(context, s),
           onSessionMenu: (s) => _openSessionMenu(context, s),
           onOpenCalendar: () => _openCalendar(context),

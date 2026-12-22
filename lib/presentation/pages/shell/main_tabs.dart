@@ -39,6 +39,7 @@ List<ShellTab> mainTabs() => [
           builder: (context, state) => LibraryPage(
             moves: context.read<TrainingSessionCubit>().libraryMoves,
             sessions: homeSessionsFrom(state),
+            downloadedIds: downloadedSessionIdsFrom(state),
             onOpenSession: (s) =>
                 openSessionPreview(context, s, source: PreviewSource.library),
             onSessionMenu: (s) => showSessionPlayMenu(context, s),

@@ -8,8 +8,6 @@ can be unit-tested (scripts/tests/test_morshed_admin.py).
 from __future__ import annotations
 
 import re
-import uuid
-from pathlib import Path
 
 
 class DefaultMorshedError(RuntimeError):
@@ -72,17 +70,37 @@ def recording_reps(
     return int(reps) if reps is not None else None
 
 
-def audio_track_r2_key(prefix: str, type_id: int, morshed_id: int,
-                       filename: str, unique: str | None = None) -> str:
-    """R2 key for an uploaded recording: type, Morshed, the file's own name and
-    a random suffix.
+_SAFE_TYPE_KEY = re.compile(r"^[a-z0-9_]+$")
+
+
+def morshed_folder(name: str) -> str:
+    """R2 folder name for a Morshed: lower-case words joined by dashes
+    ("Sirvan Norouzi" → "sirvan-norouzi"). Database ids are deliberately not
+    used — they differ between staging and production, which is what made
+    the old flat folder unreadable."""
+    folder = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not folder:
+        raise ValueError(f"Morshed name {name!r} has no letters usable in a folder name")
+    return folder
+
+
+def audio_track_r2_key(prefix: str, morshed_name: str, type_key: str,
+                       existing_keys: set[str]) -> str:
+    """R2 key for an uploaded recording: `<prefix><morshed>/<type_key>.mp3`,
+    or `<type_key>-2.mp3`, `-3`, … when that name is already in [existing_keys].
 
     A Morshed may have several recordings of one movement type (variants,
     migration 0050), and the app caches files by URL, so a new upload must
-    never overwrite a file already in use — hence the suffix ([unique], random
-    unless given).
+    never overwrite an existing file. [existing_keys] must therefore hold every
+    key already in that Morshed's folder (staging and production share the
+    bucket). The admin panel never deletes R2 files, so a number is not reused.
     """
-    stem = re.sub(r"[^a-z0-9_]", "",
-                  Path(filename).stem.lower().replace(" ", "_"))
-    suffix = unique or uuid.uuid4().hex[:8]
-    return f"{prefix}{type_id}-{morshed_id}-{stem}-{suffix}.mp3"
+    if not _SAFE_TYPE_KEY.match(type_key):
+        raise ValueError(f"Movement type key {type_key!r} is not safe as a file name")
+    base = f"{prefix}{morshed_folder(morshed_name)}/{type_key}"
+    key = f"{base}.mp3"
+    number = 2
+    while key in existing_keys:
+        key = f"{base}-{number}.mp3"
+        number += 1
+    return key

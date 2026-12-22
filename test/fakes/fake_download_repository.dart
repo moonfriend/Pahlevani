@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
 import 'package:pahlevani/domain/entities/download/download_progress.dart';
+import 'package:pahlevani/domain/repositories/download_remover.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
 import 'package:pahlevani/presentation/pages/training_session/download_status.dart';
 
 /// Reusable fake for [DownloadRepository]. Plan downloads are driven from
 /// tests via [planController].
-class FakeDownloadRepository implements DownloadRepository {
+class FakeDownloadRepository implements DownloadRepository, DownloadRemover {
   /// URLs that count as already on the device.
   Set<String> localUrls = {};
 
@@ -38,6 +39,22 @@ class FakeDownloadRepository implements DownloadRepository {
       markedDownloaded.add(sessionId);
 
   Map<int, DownloadStatus> initialStatuses;
+
+  /// What [removeFiles] deleted, and the sessions unmarked since.
+  final Set<String> removedUrls = {};
+  final List<int> unmarked = [];
+
+  @override
+  Future<void> removeFiles(DownloadPlan plan) async {
+    removedUrls.addAll(plan.urls);
+    localUrls = localUrls.difference(plan.urls);
+  }
+
+  @override
+  Future<void> unmarkTrainingSessionDownloaded(int sessionId) async {
+    unmarked.add(sessionId);
+    initialStatuses = {...initialStatuses}..remove(sessionId);
+  }
 
   FakeDownloadRepository({this.initialStatuses = const {}});
 
