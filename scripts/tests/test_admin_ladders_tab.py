@@ -1,0 +1,129 @@
+"""Drives admin.py's Ladders tab and the ladder parts of its session builder
+with Streamlit's AppTest. Data comes from memory: no network, no credentials.
+"""
+
+from __future__ import annotations
+
+import unittest
+
+from streamlit.testing.v1 import AppTest
+
+
+def _script() -> None:
+    # Runs inside AppTest's own script context.
+    import sys
+    from pathlib import Path
+
+    import pandas as pd
+    import streamlit as st
+
+    sys.path.insert(0, str(Path.cwd() / "scripts"))
+    import admin
+
+    level = {"id": 3, "position": 1, "exercise_id": 1, "standards": [[30, 30], [50, 50, 50]],
+             "growth_percent": 12, "regress_below_percent": 80, "regress_below_set_percent": 70}
+    saved = st.session_state.setdefault("saved", [])
+
+    class _Call:
+        """Accepts any chain of calls and records what is written."""
+
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def __getattr__(self, op: str):
+            def call(*args: object) -> _Call:
+                if op in ("insert", "update"):
+                    saved.append((self.name, args[0]))
+                return self
+            return call
+
+        def execute(self):
+            return type("Resp", (), {"data": 7 if self.name == "save_progression" else [{"id": 4}]})()
+
+    class _Client:
+        def table(self, name: str) -> _Call:
+            return _Call(name)
+
+        def rpc(self, name: str, params: dict) -> _Call:
+            saved.append((name, params))
+            return _Call(name)
+
+    admin.get_client = lambda: _Client()
+    admin.bust_cache = lambda: None
+    admin.load_ladder_rows = lambda: None if st.session_state.get("no_0055") else [
+        {"id": 7, "name": "First push-up", "goal": "full push-up", "progression_level": [level]}]
+    admin.load_exercises = lambda: pd.DataFrame(
+        [{"id": 1, "name": "Wall push-up", "movement_id": 1, "type_id": 1, "repetitions": 1}])
+    admin.load_movements = lambda: pd.DataFrame([{"id": 1, "name": "Wall push-up"}])
+    admin.load_movement_info = lambda: {1: {"video_url": "https://example.com/v.mp4"}}
+    admin.load_movement_audio_tracks = lambda: pd.DataFrame(
+        [{"id": 1, "movement_type_id": 1, "morshed_id": 1, "repetitions_default": 1, "duration_seconds": 2}])
+    admin.load_morsheds = lambda: pd.DataFrame([{"id": 1, "is_default": True}])
+    admin.load_sessions = lambda: pd.DataFrame([{"id": 4, "title": "Sheyda", "title_fa": None, "difficulty": 1}])
+    admin.load_items = lambda: pd.DataFrame([
+        {"training_session_id": 4, "position": p, "exercise_id": 1, "reps_to_do": 30,
+         "is_tracked": False, "kind": "learn" if p == 0 else "exercise",
+         "progression_id": None if p == 0 else 7} for p in range(4)])
+    {"ladders": admin.tab_ladders, "sessions": admin.tab_sessions}[st.session_state.tab]()
+
+
+def _open(tab: str, **state: object) -> AppTest:
+    at = AppTest.from_function(_script, default_timeout=30)
+    at.session_state["tab"] = tab
+    for key, value in state.items():
+        at.session_state[key] = value
+    return at.run()
+
+
+def _field(at: AppTest, prefix: str):
+    return next(w for w in at.text_input if w.key.startswith(prefix))
+
+
+class LaddersTab(unittest.TestCase):
+    def test_saves_an_edited_level_under_its_own_id(self) -> None:
+        at = _open("ladders")
+        at.selectbox(key="lad_select").set_value(7).run()
+        _field(at, "lad_std_").input("20-20, 50-50-50").run()
+        at.button(key="lad_save").click().run()
+        self.assertFalse(at.exception)
+        name, params = at.session_state["saved"][0]
+        self.assertEqual(name, "save_progression")
+        self.assertEqual(params["ladder"]["id"], 7)
+        level = params["ladder"]["levels"][0]
+        self.assertEqual((level["id"], level["standards"]), (3, [[20, 20], [50, 50, 50]]))
+
+    def test_cannot_save_what_a_session_has_no_sets_for(self) -> None:
+        at = _open("ladders")
+        at.selectbox(key="lad_select").set_value(7).run()
+        _field(at, "lad_std_").input("30-30, 40-40-40-40").run()
+        self.assertIn("Sheyda", at.warning[0].value)
+        self.assertTrue(at.button(key="lad_save").disabled)
+
+    def test_unreadable_standards_block_saving(self) -> None:
+        at = _open("ladders")
+        at.selectbox(key="lad_select").set_value(7).run()
+        _field(at, "lad_std_").input("thirty").run()
+        self.assertEqual(len(at.error), 1)
+        self.assertTrue(at.button(key="lad_save").disabled)
+
+    def test_says_so_when_the_migration_is_missing(self) -> None:
+        at = _open("ladders", no_0055=True)
+        self.assertFalse(at.exception)
+        self.assertIn("0055", at.info[0].value)
+
+
+class SessionBuilder(unittest.TestCase):
+    def test_editing_a_session_keeps_its_learn_and_ladder_items(self) -> None:
+        at = _open("sessions")
+        at.radio(key="sb_mode_radio").set_value("Edit existing session").run()
+        at.selectbox(key="sb_sess_select").set_value("Sheyda  (id 4)").run()
+        self.assertFalse(at.exception)
+        at.button(key="sb_save").click().run()
+        self.assertFalse(at.exception)
+        rows = next(rows for name, rows in at.session_state["saved"] if name == "training_session_item")
+        self.assertEqual([(r["kind"], r["progression_id"]) for r in rows],
+                         [("learn", None)] + [("exercise", 7)] * 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

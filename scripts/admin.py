@@ -34,6 +34,7 @@ import pandas as pd
 import streamlit as st
 from botocore.config import Config as BotoConfig
 from mutagen.mp3 import MP3
+from postgrest.exceptions import APIError
 from supabase import create_client, Client
 
 from check_session_audio_coverage import run_coverage_check
@@ -54,6 +55,19 @@ from morshed_admin import (
 from activation_gate import Activation, LockedScreen, TermsSetting, activations_csv
 from home_announcement import HomeAnnouncement
 from usage_study import RQ_VIEWS, first_use_steps, group_visits, timeline_lines
+from progression_admin import (
+    KIND_EXERCISE,
+    KIND_LEARN,
+    Ladder,
+    Level,
+    item_rows,
+    ladder_problems,
+    level_sessions,
+    parse_standards,
+    session_problems,
+    set_numbers,
+    standards_text,
+)
 from onboarding_cards import (
     links_text,
     parse_links,
@@ -179,6 +193,21 @@ def load_items() -> pd.DataFrame:
         .select("*").order("training_session_id,position").execute().data
     )
     return pd.DataFrame(rows) if rows else pd.DataFrame()
+
+@st.cache_data(ttl=60)
+def load_ladder_rows() -> list[dict] | None:
+    """Progression ladders with their levels; None if migration 0055 isn't
+    applied on this database."""
+    try:
+        return (get_client().table("progression")
+                .select("*, progression_level(*)").order("id").execute().data)
+    except APIError as exc:
+        if exc.code in ("42P01", "PGRST205"):  # table missing
+            return None
+        raise
+
+def load_ladders() -> dict[int, Ladder]:
+    return {ladder.id: ladder for ladder in map(Ladder.from_row, load_ladder_rows() or [])}
 
 @st.cache_data(ttl=60)
 def load_path_nodes() -> pd.DataFrame:
@@ -358,6 +387,7 @@ def bust_cache():
     load_movement_types.clear()
     load_movement_audio_tracks.clear()
     load_path_nodes.clear()
+    load_ladder_rows.clear()
     load_path_node_items.clear()
     load_fitness_test_charts.clear()
     load_fitness_test_axes.clear()
@@ -1364,6 +1394,9 @@ def tab_sessions():
                     "exercise_id": int(r["exercise_id"]),
                     "reps_to_do": int(r["reps_to_do"]),
                     "is_tracked": _as_bool(r.get("is_tracked")),
+                    "kind": r.get("kind") or KIND_EXERCISE,
+                    "progression_id": (int(r["progression_id"])
+                                       if pd.notna(r.get("progression_id")) else None),
                     "uid": str(i),
                 }
                 for i, (_, r) in enumerate(session_items.iterrows())
@@ -1454,9 +1487,16 @@ def tab_sessions():
     def recording_of(ex: pd.Series | None) -> dict | None:
         return recording_for_type(ex.get("type_id")) if ex is not None else None
 
+    ladders = load_ladders()
+    ladder_sets = set_numbers(items)
+
     for i, item in enumerate(items):
         ex = ex_by_id.get(item["exercise_id"])
-        label = (exercise_label(ex, recording_reps_of(recording_of(ex))) if ex is not None
+        is_learn = item.get("kind") == KIND_LEARN
+        ladder = ladders.get(item.get("progression_id"))
+        label = (f"🎓 Learn: {ex['name']}" if is_learn and ex is not None else
+                 f"🪜 {ladder.name}  ·  set {ladder_sets[i]}" if ladder else
+                 exercise_label(ex, recording_reps_of(recording_of(ex))) if ex is not None
                  else f"exercise {item['exercise_id']}")
 
         c_name, c_pos, c_reps, c_track, c_rm = st.columns([3.5, 1, 1.5, 1.6, 0.5])
@@ -1466,19 +1506,22 @@ def tab_sessions():
             "Position", min_value=1, max_value=len(items), value=i + 1,
             key=f"pos_{_kns}_{item['uid']}", label_visibility="collapsed",
         )
-        new_reps = c_reps.number_input(
-            "Reps", min_value=1, max_value=999,
-            value=item["reps_to_do"],
-            key=f"reps_{_kns}_{item['uid']}",
-            label_visibility="collapsed",
-        )
-        items[i]["reps_to_do"] = new_reps
-
-        items[i]["is_tracked"] = c_track.checkbox(
-            "Track in history",
-            value=_as_bool(item.get("is_tracked")),
-            key=f"tracked_{_kns}_{item['uid']}",
-        )
+        if is_learn:
+            c_reps.caption("until learnt")
+        elif ladder:
+            c_reps.caption("reps from the ladder")
+        else:
+            items[i]["reps_to_do"] = c_reps.number_input(
+                "Reps", min_value=1, max_value=999,
+                value=item["reps_to_do"],
+                key=f"reps_{_kns}_{item['uid']}",
+                label_visibility="collapsed",
+            )
+            items[i]["is_tracked"] = c_track.checkbox(
+                "Track in history",
+                value=_as_bool(item.get("is_tracked")),
+                key=f"tracked_{_kns}_{item['uid']}",
+            )
 
         if c_rm.button("✕", key=f"rm_{_kns}_{i}"):
             st.session_state[_SB_PENDING_OP] = {"op": "remove", "i": i}
@@ -1551,11 +1594,53 @@ def tab_sessions():
                 })
                 st.rerun()
 
+    # ── Add Learn item / ladder set (migration 0055) ──────────────────────────
+    exercise_names = {eid: str(r["name"]) for eid, r in ex_by_id.items()}
+    movement_info = load_movement_info()
+
+    def has_learning_video(exercise_id: int) -> bool:
+        ex = ex_by_id.get(exercise_id)
+        if ex is None or pd.isna(ex.get("movement_id")):
+            return False
+        return bool(movement_info.get(int(ex["movement_id"]), {}).get("video_url"))
+
+    if load_ladder_rows() is None:
+        st.caption("Learn items and ladder sets need migration 0055 on this database.")
+    else:
+        c_learn, c_ladder = st.columns(2)
+        with c_learn:
+            st.markdown("**Add Learn item**")
+            st.caption("Plays the learning video inside the player, until learnt.")
+            learnable = [eid for eid in exercise_names if has_learning_video(eid)]
+            learn_id = st.selectbox("Exercise with a learning video", learnable,
+                                    format_func=lambda e: f"{exercise_names[e]} (exercise {e})",
+                                    key="sb_learn_select")
+            if st.button("＋ Add Learn item", key="sb_add_learn", disabled=learn_id is None):
+                st.session_state[_SB_ITEMS].append({
+                    "exercise_id": learn_id, "reps_to_do": 1, "is_tracked": False,
+                    "kind": KIND_LEARN, "progression_id": None, "uid": uuid.uuid4().hex[:8]})
+                st.rerun()
+        with c_ladder:
+            st.markdown("**Add ladder set**")
+            st.caption("Add as many as the ladder ever needs. The app hides sets that aren't due yet.")
+            ladder_id = st.selectbox("Ladder", list(ladders), key="sb_ladder_select",
+                                     format_func=lambda i: f"{ladders[i].name} (up to {ladders[i].most_sets} sets)")
+            if st.button("＋ Add set", key="sb_add_ladder_set", disabled=ladder_id is None):
+                first = ladders[ladder_id].levels[0]
+                st.session_state[_SB_ITEMS].append({
+                    # Only what app versions without ladders play.
+                    "exercise_id": first.exercise_id, "reps_to_do": first.standards[0][0],
+                    "is_tracked": False, "kind": KIND_EXERCISE,
+                    "progression_id": ladder_id, "uid": uuid.uuid4().hex[:8]})
+                st.rerun()
+
     # ── Duration estimate ─────────────────────────────────────────────────────
     if items:
         total = 0
         all_known = True
         for item in items:
+            if item.get("kind") == KIND_LEARN:
+                continue
             recording = recording_of(ex_by_id.get(item["exercise_id"]))
             dur     = recording.get("duration_seconds") if recording else None
             def_rep = recording_reps_of(recording)
@@ -1568,9 +1653,13 @@ def tab_sessions():
 
     # ── Save ──────────────────────────────────────────────────────────────────
     st.divider()
-    can_save = bool(title.strip()) and len(items) > 0
-    if not can_save:
+    problems = session_problems(items, ladders, has_learning_video,
+                                lambda e: exercise_names.get(e, f"exercise {e}"))
+    can_save = bool(title.strip()) and len(items) > 0 and not problems
+    if not title.strip() or not items:
         st.caption("⚠️ Add a title and at least one exercise to save.")
+    for problem in problems:
+        st.warning(problem)
 
     if st.button("💾 Save session", type="primary", disabled=not can_save, key="sb_save"):
         db = get_client()
@@ -1606,17 +1695,7 @@ def tab_sessions():
                 sid = result.data[0]["id"]
 
             # Insert items
-            item_rows = [
-                {
-                    "training_session_id": sid,
-                    "exercise_id":         item["exercise_id"],
-                    "position":            pos,
-                    "reps_to_do":          item["reps_to_do"],
-                    "is_tracked":          _as_bool(item.get("is_tracked")),
-                }
-                for pos, item in enumerate(items)
-            ]
-            db.table("training_session_item").insert(item_rows).execute()
+            db.table("training_session_item").insert(item_rows(sid, items)).execute()
 
         st.success(f"✅ Session **{title}** saved (id {sid}).")
         bust_cache()
@@ -1641,6 +1720,158 @@ def tab_sessions():
             bust_cache()
             st.session_state[_SB_PENDING_RESET] = True
             st.rerun()
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tab: Ladders
+# ─────────────────────────────────────────────────────────────────────────────
+# Rules and checks live in progression_admin.py; this only renders. Saving goes
+# through the database function save_progression, so a ladder is stored whole or
+# not at all and its levels keep their ids (people's workouts refer to them).
+
+_LAD_FOR = "lad_for"        # which ladder the form shows (id, or None for a new one)
+_LAD_LEVELS = "lad_levels"  # list[{uid, level}] — level holds the values before editing
+_NEW_LADDER = "➕ New ladder"
+
+
+def _ladder_form_load(ladder: Ladder | None) -> None:
+    st.session_state[_LAD_FOR] = ladder.id if ladder else None
+    st.session_state["lad_name"] = ladder.name if ladder else ""
+    st.session_state["lad_goal"] = ladder.goal if ladder else ""
+    st.session_state[_LAD_LEVELS] = [
+        {"uid": uuid.uuid4().hex[:8], "level": level} for level in (ladder.levels if ladder else ())]
+
+
+def _level_form(number: int, uid: str, level: Level, exercise_names: dict[int, str]) -> Level | None:
+    """One level's fields. None while its standards can't be read."""
+    ids = list(exercise_names)
+    exercise_id = st.selectbox(
+        "Exercise", ids, format_func=lambda e: f"{exercise_names[e]} (exercise {e})",
+        index=ids.index(level.exercise_id) if level.exercise_id in ids else 0, key=f"lad_ex_{uid}")
+    text = st.text_input("Standards", value=standards_text(level.standards), key=f"lad_std_{uid}",
+                         placeholder="30-30, 50-50, 50-50-50",
+                         help="Reps per set, joined with -. Separate the standards with commas.")
+    c1, c2, c3 = st.columns(3)
+    growth = c1.number_input("Growth per session (%)", 1, 100, level.growth_percent, key=f"lad_gr_{uid}",
+                             help="Usually 10 to 15.")
+    below = c2.number_input("Easier below (% of all reps)", 0, 100, level.regress_below_percent, key=f"lad_rt_{uid}")
+    below_set = c3.number_input("Easier below (% of one set)", 0, 100, level.regress_below_set_percent,
+                                key=f"lad_rs_{uid}")
+    try:
+        standards = parse_standards(text)
+    except ValueError as exc:
+        st.error(f"Level {number}: {exc}")
+        return None
+    return Level(id=level.id, exercise_id=exercise_id, standards=standards, growth_percent=growth,
+                 regress_below_percent=below, regress_below_set_percent=below_set)
+
+
+def tab_ladders():
+    st.header("Ladders")
+    st.caption("A ladder leads to a goal, level by level. The app works out each person's reps from it.")
+    if st.button("↺ Reload", key="rel_ladders"):
+        bust_cache()
+    if load_ladder_rows() is None:
+        st.info("Ladders need migration 0055 on this database.")
+        return
+    ladders = load_ladders()
+    exercises = load_exercises()
+    if exercises.empty:
+        st.warning("No exercises in the database yet.")
+        return
+    exercise_names = {int(r["id"]): str(r["name"]) for _, r in exercises.sort_values("name").iterrows()}
+    type_ids = {int(r["id"]): r.get("type_id") for _, r in exercises.iterrows()}
+    recording_for_type = default_recording_lookup()
+
+    # Applied before the selectbox exists: after a save or delete.
+    if "lad_goto" in st.session_state:
+        st.session_state["lad_select"] = st.session_state.pop("lad_goto")
+        st.session_state.pop(_LAD_FOR, None)
+    if message := st.session_state.pop("lad_message", None):
+        st.success(message)
+    chosen = st.selectbox("Ladder", [None, *ladders], key="lad_select",
+                          format_func=lambda i: _NEW_LADDER if i is None else ladders[i].name)
+    if _LAD_FOR not in st.session_state or st.session_state[_LAD_FOR] != chosen:
+        _ladder_form_load(ladders.get(chosen))
+
+    name = st.text_input("Name", key="lad_name", placeholder="First push-up")
+    goal = st.text_input("Goal", key="lad_goal", placeholder="full push-up",
+                         help="Shown in the app: “On your way to: full push-up”.")
+
+    entries: list[dict] = st.session_state[_LAD_LEVELS]
+    levels: list[Level] = []
+    readable = True
+    for i, entry in enumerate(entries):
+        with st.container(border=True):
+            c_title, c_up, c_rm = st.columns([6, 1, 1])
+            c_title.markdown(f"**Level {i + 1}**")
+            up = c_up.button("↑", key=f"lad_up_{entry['uid']}", disabled=i == 0)
+            remove = c_rm.button("✕", key=f"lad_rm_{entry['uid']}")
+            level = _level_form(i + 1, entry["uid"], entry["level"], exercise_names)
+            if level is None:
+                readable = False
+            else:
+                levels.append(level)
+                if level.standards and all(r > 0 for s in level.standards for r in s):
+                    sessions = level_sessions(level)
+                    st.caption(f"{len(sessions)} sessions if every one is done in full: "
+                               + " → ".join(f"{'·'.join(map(str, s))} ({sum(s)})" for s in sessions))
+        if up:
+            entries[i - 1], entries[i] = entries[i], entries[i - 1]
+            st.rerun()
+        if remove:
+            entries.pop(i)
+            st.rerun()
+    if st.button("＋ Add level", key="lad_add"):
+        entries.append({"uid": uuid.uuid4().hex[:8],
+                        "level": Level(exercise_id=next(iter(exercise_names)), standards=())})
+        st.rerun()
+
+    # Sessions already using this ladder must keep enough sets.
+    items_df, sessions_df = load_items(), load_sessions()
+    sets_by_session: dict[str, int] = {}
+    if chosen is not None and not items_df.empty and "progression_id" in items_df.columns:
+        used = items_df[items_df["progression_id"] == chosen].groupby("training_session_id").size()
+        titles = sessions_df.set_index("id")["title"]
+        sets_by_session = {str(titles.get(sid, sid)): int(n) for sid, n in used.items()}
+
+    ladder = Ladder(id=chosen, name=name, goal=goal, levels=tuple(levels))
+    problems = ladder_problems(ladder, lambda e: recording_for_type(type_ids.get(e)) is not None,
+                               lambda e: exercise_names.get(e, f"exercise {e}"), sets_by_session)
+    for problem in problems:
+        st.warning(problem)
+    if st.button("💾 Save ladder", type="primary", key="lad_save", disabled=not readable or bool(problems)):
+        try:
+            saved = get_client().rpc("save_progression", {"ladder": ladder.to_payload()}).execute().data
+        except APIError as exc:
+            _ladder_error(exc)
+        else:
+            bust_cache()
+            st.session_state["lad_goto"] = int(saved)
+            st.session_state["lad_message"] = f"✅ Ladder **{name}** saved."
+            st.rerun()
+
+    if chosen is not None:
+        st.divider()
+        sure = st.checkbox(f"I understand this permanently deletes “{ladders[chosen].name}”",
+                           key=f"lad_delete_confirm_{chosen}")
+        if st.button("🗑️ Delete ladder", key="lad_delete", disabled=not sure):
+            try:
+                get_client().table("progression").delete().eq("id", chosen).execute()
+            except APIError as exc:
+                _ladder_error(exc)
+            else:
+                bust_cache()
+                st.session_state["lad_goto"] = None
+                st.session_state["lad_message"] = "Ladder deleted."
+                st.rerun()
+
+
+def _ladder_error(exc: APIError) -> None:
+    if exc.code == "23503":  # still referenced
+        st.error("People have trained at this level, or a session uses this ladder, so it can't be deleted.")
+    else:
+        st.error(f"Couldn't save: {exc.message}")
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Tab: Path
@@ -3796,7 +4027,7 @@ def main():
     project_id = SUPABASE_URL.split("//")[-1].split(".")[0]
     st.caption(f"Supabase · `{project_id}`")
 
-    t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16 = st.tabs([
+    t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17 = st.tabs([
         "🤸  Movements",
         "📋  Sessions",
         "🗺️  Path",
@@ -3813,6 +4044,7 @@ def main():
         "📣  Home card",
         "🔓  Activation",
         "🔬  Usage study",
+        "🪜  Ladders",
     ])
     with t1: tab_movements()
     with t2: tab_sessions()
@@ -3830,6 +4062,7 @@ def main():
     with t14: tab_home_card()
     with t15: tab_activation()
     with t16: tab_usage_study()
+    with t17: tab_ladders()
 
 
 if __name__ == "__main__":
