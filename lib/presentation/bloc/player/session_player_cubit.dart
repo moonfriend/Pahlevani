@@ -46,10 +46,6 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   /// Picks the order of a move's recordings, anew on every load of a move.
   final Random _random;
 
-  /// Whether [loadTracks] starts playing the first move by itself. False
-  /// when the player is restarted after an edit, so it waits for the user.
-  final bool _autoStart;
-
   final List<ItemDetail> _itemDetails = [];
 
   // Snapshotted once per loadTracks() call — Learning Mode's "skip the
@@ -98,7 +94,6 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
     required AudioCatalogRepository audioCatalogRepository,
     required LearntExercisesRepository learntExercisesRepository,
     required PlayerNotificationService notificationService,
-    bool autoStart = true,
     bool repLogging = ReleaseFeatures.repLogging,
     Random? random,
     UsageTracker usage = const NoOpUsageTracker(),
@@ -121,7 +116,6 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
         ),
         _learntExercisesRepo = learntExercisesRepository,
         _notification = notificationService,
-        _autoStart = autoStart,
         super(const PlayerLoading()) {
     // The engine's own playing/paused events are deliberately never
     // listened to (MoveTimeline doesn't even expose them): the looping
@@ -214,7 +208,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
       } else {
         await _runStarted(tracks.length);
         if (isClosed) return;
-        await _goTo(0, play: _autoStart && _startsOnItsOwn(0), tracks: tracks);
+        await _goTo(0, play: _startsOnItsOwn(0), tracks: tracks);
       }
     } catch (e) {
       if (isClosed) return;

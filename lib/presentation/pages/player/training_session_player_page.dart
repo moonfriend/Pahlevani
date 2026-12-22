@@ -14,7 +14,6 @@ import 'package:pahlevani/presentation/bloc/download/media_download_cubit.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/utils/app_logger.dart';
 import 'package:pahlevani/domain/entities/training_session/exercise.dart';
-import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/entities/tracking/session_completion_record.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
@@ -30,11 +29,9 @@ import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/presentation/bloc/player/session_player_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/move_progress_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/player_mode.dart';
-import 'package:pahlevani/presentation/bloc/training_session/training_session_cubit.dart';
 import 'package:pahlevani/presentation/pages/session_flow/complete_page.dart';
 import 'package:pahlevani/presentation/pages/session_flow/rep_log_page.dart';
 import 'package:pahlevani/presentation/bloc/tracking/training_history_cubit.dart';
-import 'package:pahlevani/presentation/pages/training_session/edit_training_session_page.dart';
 import 'package:pahlevani/presentation/widgets/exercise_image_provider.dart';
 import 'package:pahlevani/core/theme/kashi/kashi_palette.dart';
 import 'package:pahlevani/core/theme/kashi/kashi_typography.dart';
@@ -81,19 +78,14 @@ class AudioPlayerPage extends StatefulWidget {
 }
 
 class _AudioPlayerPageState extends State<AudioPlayerPage> {
-  /// The session being played — starts as the widget's, and is replaced by
-  /// the saved copy when the user edits the session from the player.
-  late TrainingSession _session;
-  late SessionPlayerCubit _cubit;
+  TrainingSession get _session => widget.trainingSession;
+  late final SessionPlayerCubit _cubit;
 
   /// The current move's position/rep, for the rep counter and progress bar
   /// only — kept out of the player state so the page doesn't rebuild at
   /// audio speed.
-  late MoveProgressCubit _progress;
+  late final MoveProgressCubit _progress;
 
-  /// Bumped on every restart so everything below the page (stage, video
-  /// widget and its controller) is rebuilt from scratch.
-  int _playerGeneration = 0;
   final _precachedUrls = <String>{};
 
   /// The move video fills the screen (⛶, or a phone held sideways). The key
@@ -125,8 +117,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
   @override
   void initState() {
     super.initState();
-    _session = widget.trainingSession;
-    _cubit = _createPlayer(_session, autoStart: true);
+    _cubit = _createPlayer();
     _progress = MoveProgressCubit(_cubit.timeline);
     _cubit.loadTracks();
     unawaited(_loadMorshedName());
@@ -159,12 +150,9 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     }
   }
 
-  SessionPlayerCubit _createPlayer(TrainingSession session,
-          {required bool autoStart}) =>
-      SessionPlayerCubit(
-        trainingSession: session,
+  SessionPlayerCubit _createPlayer() => SessionPlayerCubit(
+        trainingSession: _session,
         mode: widget.mode,
-        autoStart: autoStart,
         audioPlayerService: getIt<AudioPlayerService>(),
         downloadRepository: getIt<DownloadRepository>(),
         sessionRepository: getIt<TrainingSessionRepository>(),
@@ -178,44 +166,6 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
             : null,
       );
 
-  /// Edit from the player: pause first (audio and demo video stop while
-  /// editing). Cancelling leaves the player paused where it was. Saving
-  /// restarts the player from a clean slate on the saved session — a server
-  /// session is saved as a copy with a new id, so it must be reopened rather
-  /// than reloaded in place.
-  Future<void> _openEdit(BuildContext context) async {
-    _cubit.pause();
-    final sessionCubit = context.read<TrainingSessionCubit>();
-    final detail = sessionCubit.getSessionDetail(_session.id);
-    final result = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-          settings: AppRoutes.settings(AppRoutes.editSession),
-          builder: (_) => EditTrainingSessionPage(
-                trainingSession: _session,
-                items: detail?.items ?? const [],
-              )),
-    );
-    if (result == null || !context.mounted) return;
-
-    final updated = result['session'] as TrainingSession;
-    final items = result['items'] as List<ItemDetail>?;
-    await sessionCubit.updateTrainingSession(updated, items: items);
-    if (!context.mounted) return;
-    final saved = sessionCubit.getSessionDetail(updated.id);
-    final messenger = ScaffoldMessenger.of(context);
-    if (saved == null) {
-      showUsageSnackBar(context, "Couldn't save ${updated.title}",
-          key: 'session_save_failed');
-      return;
-    }
-    await _restartPlayer(saved.session);
-    messenger.showSnackBar(SnackBar(
-      content: Text('${saved.session.title} saved'),
-      duration: const Duration(milliseconds: 2200),
-    ));
-  }
-
   /// Downloads this session's missing media (download dialog), then reloads
   /// the player so it plays the local files.
   Future<void> _download(BuildContext context) async {
@@ -227,23 +177,6 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
           'session?',
     );
     if (done && mounted) await _cubit.loadTracks();
-  }
-
-  /// Replaces the player with a fresh one for [session], paused at the start.
-  /// The old player is fully closed first, so it releases the audio engine
-  /// (shared app-wide on Android) before the new one loads into it.
-  Future<void> _restartPlayer(TrainingSession session) async {
-    await _progress.close();
-    await _cubit.close();
-    if (!mounted) return;
-    setState(() {
-      _session = session;
-      _playerGeneration++;
-      _precachedUrls.clear();
-      _cubit = _createPlayer(session, autoStart: false);
-      _progress = MoveProgressCubit(_cubit.timeline);
-    });
-    unawaited(_cubit.loadTracks());
   }
 
   @override
@@ -444,8 +377,6 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
 
   Widget _player() {
     return BlocConsumer<SessionPlayerCubit, SessionPlayerState>(
-      // A restart (see _restartPlayer) rebuilds the whole player subtree.
-      key: ValueKey(_playerGeneration),
       listenWhen: (prev, cur) =>
           prev.playingIndex != cur.playingIndex ||
           (prev.tracks.isEmpty && cur.tracks.isNotEmpty) ||
@@ -494,7 +425,6 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
               state: state,
               morshedName: _morshedName,
               onSelectMove: null,
-              onEdit: () => _openEdit(context),
             ),
             onDownload: () => _download(context),
           );
@@ -539,7 +469,6 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
             state: state,
             morshedName: _morshedName,
             onSelectMove: _cubit.setIndexAndPlay,
-            onEdit: () => _openEdit(context),
           ),
           stage: stage,
           title: _MoveTitle(
@@ -1223,19 +1152,17 @@ class _KashiPlayerView extends StatelessWidget {
       );
 }
 
-/// Segments, "✕ Move n of N", the morshed, and a ⋮ menu (Edit session).
+/// Segments, "✕ Move n of N" and the morshed.
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.state,
     required this.morshedName,
     required this.onSelectMove,
-    required this.onEdit,
   });
 
   final SessionPlayerState state;
   final String? morshedName;
   final ValueChanged<int>? onSelectMove;
-  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1273,15 +1200,6 @@ class _TopBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: labelStyle.copyWith(color: _Scene.accent)),
           ),
-        PopupMenuButton<VoidCallback>(
-          tooltip: 'More',
-          icon: const Icon(Icons.more_vert, color: _Scene.muted, size: 20),
-          shape: const RoundedRectangleBorder(),
-          onSelected: (action) => action(),
-          itemBuilder: (_) => [
-            PopupMenuItem(value: onEdit, child: const Text('Edit session')),
-          ],
-        ),
       ]),
     ]);
   }
