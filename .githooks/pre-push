@@ -1,0 +1,43 @@
+#!/bin/sh
+# Pre-push hook. Active with: git config core.hooksPath .githooks
+#
+# A push to release/staging or main is a release, so the content in BOTH
+# databases is checked first (scripts/release_content_check.py, read-only).
+# Both, because main is released by merging a pull request on GitHub, where
+# no local hook runs: the push to release/staging is the last local step.
+#
+# In an emergency: git push --no-verify
+
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+
+is_release=false
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac # deleting a branch
+  case "$remote_ref" in
+    refs/heads/release/staging | refs/heads/main) is_release=true ;;
+  esac
+done
+[ "$is_release" = true ] || exit 0
+
+scripts_dir="$(cd "$(dirname "$0")/../scripts" && pwd)"
+creds_dir="${PAHLEVANI_CREDS_DIR:-$HOME/StudioProjects/pahlevani-admin-creds}"
+
+for env in staging production; do
+  if [ ! -f "$creds_dir/$env.env" ]; then
+    echo "→ Content check SKIPPED: no admin credentials on this computer."
+    exit 0
+  fi
+done
+
+echo "→ Checking the content of staging and production..."
+failed=false
+for env in staging production; do
+  PAHLEVANI_ENV="$env" bash "$scripts_dir/run_admin.sh" \
+    --script release_content_check.py || failed=true
+done
+
+if [ "$failed" = true ]; then
+  echo ""
+  echo "  Push stopped: fix the problems above, then push again."
+  exit 1
+fi

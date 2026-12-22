@@ -24,12 +24,18 @@ class Mp3HeaderError(RuntimeError):
     """The header couldn't be added — the file must not be uploaded as is."""
 
 
+def id3_tag_size(data: bytes) -> int:
+    """Size of the ID3v2 tag [data] starts with (0 without one). Needs only
+    the first 10 bytes of the file."""
+    if data[:3] != b"ID3" or len(data) < 10:
+        return 0
+    # The tag size is stored as four 7-bit bytes.
+    return 10 + sum((data[6 + i] & 0x7F) << (7 * (3 - i)) for i in range(4))
+
+
 def _audio_start(data: bytes) -> int:
     """Offset of the first MPEG frame, i.e. behind an ID3v2 tag if present."""
-    start = 0
-    if data[:3] == b"ID3" and len(data) >= 10:
-        # The tag size is stored as four 7-bit bytes.
-        start = 10 + sum((data[6 + i] & 0x7F) << (7 * (3 - i)) for i in range(4))
+    start = id3_tag_size(data)
     while start + 1 < len(data):
         if data[start] == 0xFF and data[start + 1] & 0xE0 == 0xE0:
             return start
