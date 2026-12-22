@@ -26,9 +26,12 @@ on:
   push:
     branches:
       - main
+      # The integration line: catch breaks when they land, not at release.
+      - release/staging
   pull_request:
     branches:
       - main
+      - release/staging
   workflow_dispatch:
 
 jobs:
