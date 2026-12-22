@@ -8,6 +8,7 @@ import 'package:pahlevani/domain/entities/audio/training_item_with_audio.dart';
 import 'package:pahlevani/domain/entities/training_session/exercise.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
+import 'package:pahlevani/domain/entities/progression/ladder_set.dart';
 import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
@@ -56,6 +57,17 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
 
   /// Reps confirmed in the Rep log during this run, by move index.
   final Map<int, int> _loggedReps = {};
+
+  /// Learn items' videos, by move index.
+  final Map<int, String> _learningVideos = {};
+  bool _leavingLearnItem = false;
+
+  /// Reps reached in each ladder set, by move index — the furthest attempt,
+  /// also of a set that was cut short.
+  final Map<int, int> _reachedReps = {};
+
+  /// Ladder id → level id of this run.
+  Map<int, int> _ladderLevels = const {};
 
   /// The user's mute choice, kept across moves for this play-through.
   bool _muted = false;
@@ -164,7 +176,27 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
 
   /// Whether finishing the move at [index] opens the Rep log (a counted
   /// move, with rep logging switched on).
-  bool logsReps(int index) => _repLogging && isCounted(index);
+  /// A ladder's sets are confirmed together at the end instead.
+  bool logsReps(int index) =>
+      _repLogging && isCounted(index) && !_itemDetails[index].item.isLadderSet;
+
+  /// The ladder sets of this run, for confirming their reps at the end.
+  /// Empty in Zoorkhaneh mode: its moves loop, so nothing is counted.
+  List<LadderSet> get ladderSets => _mode == PlayerMode.zoorkhaneh
+      ? const []
+      : [
+          for (final (i, detail) in _itemDetails.indexed)
+            if (_ladderLevels.containsKey(detail.item.progressionId))
+              LadderSet(
+                index: i,
+                exerciseId: detail.exercise.id,
+                exerciseName: detail.exercise.name,
+                progressionId: detail.item.progressionId!,
+                levelId: _ladderLevels[detail.item.progressionId]!,
+                target: state.tracks[i].effectiveRepetitions,
+                reached: _reachedReps[i] ?? 0,
+              ),
+        ];
 
   bool _startsOnItsOwn(int index) {
     final exercise = exerciseAt(index);
@@ -172,6 +204,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
       mode: _mode,
       isLearnt: exercise != null && _learntExerciseIds.contains(exercise.id),
       hasLearningVideo: exercise?.hasLearningVideo ?? false,
+      isLadderSet: exercise != null && _itemDetails[index].item.isLadderSet,
     );
   }
 
@@ -179,19 +212,27 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
     _listenToLockScreen();
     emit(const PlayerLoading());
     _loggedReps.clear();
+    _reachedReps.clear();
     await _timeline.stop();
 
     try {
       if (_mode == PlayerMode.learning) {
         _learntExerciseIds = await _learntExercisesRepo.getLearntExerciseIds();
       }
-      final queue =
-          await _buildQueue(_trainingSession.id, useRemoteMedia: kIsWeb);
+      final queue = await _buildQueue(_trainingSession.id,
+          useRemoteMedia: kIsWeb, withLearnItems: _mode == PlayerMode.learning);
       if (isClosed) return;
 
       _itemDetails
         ..clear()
         ..addAll(queue.items.map((i) => i.source));
+      _learningVideos
+        ..clear()
+        ..addAll({
+          for (final (i, item) in queue.items.indexed)
+            if (item.learningVideo != null) i: item.learningVideo!
+        });
+      _ladderLevels = queue.ladderLevels;
       final tracks = [for (final i in queue.items) i.track];
       for (final item in queue.items) {
         AppLogger.d('queue: "${item.track.title}" '
@@ -277,6 +318,8 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
     final moves = tracks ?? state.tracks;
     if (index < 0 || index >= moves.length) return Future.value();
     if (leaving != null) _endMove(leaving);
+    final video = _learningVideos[index];
+    if (video != null) return _goToLearnItem(index, moves, video);
     final waiting = !play && !_startsOnItsOwn(index);
     emit(PlayerReady(
       tracks: moves,
@@ -291,6 +334,39 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
       _beginMove(index, moves[index], play: play, waiting: waiting);
     }
     return _load(index, play: play);
+  }
+
+  Future<void> _goToLearnItem(
+      int index, List<TrainingItemWithAudio> moves, String video) {
+    _leavingLearnItem = false;
+    emit(PlayerLearning(
+        tracks: moves, playingIndex: index, isMuted: _muted, video: video));
+    _beginMove(index, moves[index], play: true, waiting: false);
+    return _timeline.stop();
+  }
+
+  /// The Learn video ended or was skipped: the exercise counts as learnt, so
+  /// it never comes back, and the session goes straight on.
+  Future<void> finishLearning({required bool skipped}) async {
+    final s = state;
+    if (s is! PlayerLearning || _leavingLearnItem) return;
+    _leavingLearnItem = true;
+    _endMove(skipped ? MoveEndReason.next : MoveEndReason.playedToEnd);
+    try {
+      await _learntExercisesRepo.setExerciseLearnt(
+          _itemDetails[s.playingIndex].exercise.id, true);
+    } catch (e, st) {
+      // It plays once more next time; the session must go on.
+      AppLogger.e('Could not mark the exercise learnt',
+          error: e, stackTrace: st);
+    }
+    if (isClosed || state != s) return;
+    switch (afterMove(index: s.playingIndex, moveCount: s.tracks.length)) {
+      case GoToMove(:final index):
+        await _goToOwnStart(index);
+      case FinishSession() || LogReps():
+        _finish();
+    }
   }
 
   Future<void> _load(int index, {required bool play}) async {
@@ -335,6 +411,10 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   /// straight on.
   void next({CommandSource source = CommandSource.screen}) {
     final s = state;
+    if (s is PlayerLearning) {
+      unawaited(finishLearning(skipped: true));
+      return;
+    }
     if (s is! PlayerReady) return;
     final index = s.playingIndex;
     _usage.track(PlayerNext(
@@ -423,6 +503,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
       _runStartedAt = _now();
     }
     _loggedReps.clear();
+    _reachedReps.clear();
     unawaited(_goToOwnStart(0, leaving: MoveEndReason.replay));
   }
 
@@ -434,10 +515,12 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   /// Restarts the current move if it's already past [_prevRestartThreshold]
   /// or there's no previous move to go to; otherwise skips back one move.
   Future<void> prev({CommandSource source = CommandSource.screen}) async {
-    if (state is! PlayerReady) return;
+    final learning = state is PlayerLearning;
+    if (state is! PlayerReady && !learning) return;
     final index = state.playingIndex;
-    final restart =
-        _timeline.current.position > _prevRestartThreshold || index <= 0;
+    if (learning && index <= 0) return;
+    final restart = !learning &&
+        (_timeline.current.position > _prevRestartThreshold || index <= 0);
     _usage.track(PlayerPrev(
       from: index,
       to: restart ? index : index - 1,
@@ -461,7 +544,11 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
 
   /// Jumps to [index] and plays it (unless it waits for "Go").
   void setIndexAndPlay(int index) {
-    if (state is! PlayerReady && state is! PlayerFinished) return;
+    if (state is! PlayerReady &&
+        state is! PlayerLearning &&
+        state is! PlayerFinished) {
+      return;
+    }
     _usage.track(PlayerMoveListJump(from: state.playingIndex, to: index));
     unawaited(_goToOwnStart(index, leaving: MoveEndReason.listJump));
   }
@@ -616,8 +703,24 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   }
 
   void _endMove(MoveEndReason how) {
-    final ended = _moves.end(how, _timeline.current);
+    final index = _moves.openIndex;
+    final isVideo = _learningVideos.containsKey(index);
+    if (index != null && !isVideo) _noteReachedReps(index, how);
+    // A Learn video has no place on the audio's timeline.
+    final ended =
+        _moves.end(how, isVideo ? MoveProgress.none : _timeline.current);
     if (ended != null) _usage.track(ended);
+  }
+
+  void _noteReachedReps(int index, MoveEndReason how) {
+    if (index >= _itemDetails.length || !_itemDetails[index].item.isLadderSet) {
+      return;
+    }
+    // The timeline names the rep being done, so one fewer is complete.
+    final reached = how == MoveEndReason.playedToEnd
+        ? state.tracks[index].effectiveRepetitions
+        : _timeline.current.rep - 1;
+    _reachedReps[index] = max(reached, _reachedReps[index] ?? 0);
   }
 
   void _runCompleted() {

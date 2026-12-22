@@ -29,7 +29,13 @@ import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/presentation/bloc/player/session_player_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/move_progress_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/player_mode.dart';
+import 'package:pahlevani/domain/entities/progression/ladder_progress.dart';
+import 'package:pahlevani/domain/entities/progression/ladder_set.dart';
+import 'package:pahlevani/domain/repositories/session_run_repository.dart';
+import 'package:pahlevani/domain/usecases/progression/finish_ladder_run.dart';
 import 'package:pahlevani/presentation/pages/session_flow/complete_page.dart';
+import 'package:pahlevani/presentation/pages/session_flow/confirm_reps_page.dart';
+import 'package:pahlevani/presentation/widgets/player/learn_view.dart';
 import 'package:pahlevani/presentation/pages/session_flow/rep_log_page.dart';
 import 'package:pahlevani/presentation/bloc/tracking/training_history_cubit.dart';
 import 'package:pahlevani/presentation/widgets/exercise_image_provider.dart';
@@ -262,22 +268,101 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     }
   }
 
+  /// Every ladder set of this run on one screen; null when left unconfirmed.
+  Future<List<int>?> _confirmReps(BuildContext context, List<LadderSet> sets) =>
+      Navigator.push<List<int>>(
+        context,
+        MaterialPageRoute(
+          settings: AppRoutes.settings(AppRoutes.confirmReps),
+          builder: (routeContext) => ConfirmRepsPage(
+            sets: sets,
+            onSave: (reps) => Navigator.pop(routeContext, reps),
+            onSkip: () => Navigator.pop(routeContext),
+          ),
+        ),
+      );
+
+  /// Stores the confirmed reps, which moves the ladders, and returns where
+  /// that leaves the person. Asks first where the start of a level went
+  /// badly wrong.
+  Future<List<LadderProgress>> _saveLadderRun(BuildContext context,
+      List<LadderSet> sets, List<int> confirmed, DateTime completedAt) async {
+    final finish = FinishLadderRun(
+      sessions: getIt<TrainingSessionRepository>(),
+      runs: getIt<SessionRunRepository>(),
+    );
+    final run = FinishLadderRun.runOf(
+        session: _session,
+        sets: sets,
+        actual: confirmed,
+        completedAt: completedAt);
+    try {
+      final goBackOn = <int>{};
+      for (final ladder in await finish.laddersToAskAbout(run)) {
+        if (!context.mounted) return const [];
+        if (await _asksForPreviousLevel(context)) goBackOn.add(ladder.id);
+      }
+      return await finish.save(run, goBackOn: goBackOn);
+    } catch (e, st) {
+      AppLogger.e('Could not save the confirmed reps',
+          error: e, stackTrace: st);
+      if (context.mounted) {
+        showUsageSnackBar(context, "Couldn't save your reps.",
+            key: 'reps_save_failed');
+      }
+      return const [];
+    }
+  }
+
+  Future<bool> _asksForPreviousLevel(BuildContext context) async =>
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        routeSettings: AppRoutes.settings(AppRoutes.previousLevelQuestion),
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Go back to the previous level?'),
+          content: const Text('This level is still hard. You can train the '
+              'previous one a little longer, or try the same session again.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Previous level')),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Try again')),
+          ],
+        ),
+      ) ??
+      false;
+
   /// Records this play-through in local history — always, so the calendar
   /// and the shamseh count every completed session — with the reps saved in
   /// the Rep log, then replaces the player with the Complete screen (tile N
   /// lands in the shamseh).
   Future<void> _handleSessionFinished(BuildContext context) async {
-    final logged = _cubit.loggedReps;
+    final sets = _cubit.ladderSets;
+    final confirmed = sets.isEmpty ? null : await _confirmReps(context, sets);
+    if (!mounted || !context.mounted) return;
+    final completedAt = DateTime.now();
+    final ladders = confirmed == null
+        ? const <LadderProgress>[]
+        : await _saveLadderRun(context, sets, confirmed, completedAt);
+    if (!mounted || !context.mounted) return;
+    final logged = {
+      ..._cubit.loggedReps,
+      if (confirmed != null)
+        for (final (i, set) in sets.indexed) set.index: confirmed[i],
+    };
     final tracks = _cubit.state.tracks;
     final historyRepo = getIt<TrainingHistoryRepository>();
     final int tileNumber;
     try {
       await historyRepo.recordCompletion(
         SessionCompletionRecord(
-          id: '${_session.id}-${DateTime.now().millisecondsSinceEpoch}',
+          id: '${_session.id}-${completedAt.millisecondsSinceEpoch}',
           sessionId: _session.id,
           sessionTitle: _session.title,
-          completedAt: DateTime.now(),
+          completedAt: completedAt,
           movementCounts: countLoggedMovements(_cubit.itemDetails, logged),
         ),
       );
@@ -302,6 +387,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
         settings: AppRoutes.settings(AppRoutes.complete),
         builder: (completeContext) => CompletePage(
           tileNumber: tileNumber,
+          ladders: ladders,
           loggedReps: [
             for (final i in loggedIndexes)
               if (i < tracks.length) (tracks[i].displayName, logged[i]!)
@@ -331,9 +417,10 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
             prev.playingIndex != cur.playingIndex ||
             prev.tracks != cur.tracks,
         builder: (context, state) {
-          final listsMoves = state is PlayerReady &&
-              state.tracks.isNotEmpty &&
-              !(_fullscreen && _showsVideo(state.currentTrack));
+          final listsMoves =
+              (state is PlayerReady || state is PlayerLearning) &&
+                  state.tracks.isNotEmpty &&
+                  !(_fullscreen && _showsVideo(state.currentTrack));
           return Scaffold(
             // The player is a lajvard scene, the same in both themes.
             backgroundColor: KashiPalette.lajvard900,
@@ -366,7 +453,9 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
           MoveListEntry(
             name: track.title,
             nameFa: _cubit.exerciseAt(i)?.titleFa,
-            reps: track.effectiveRepetitions,
+            reps: _cubit.itemDetails[i].item.isLearn
+                ? null
+                : track.effectiveRepetitions,
             imageSrc: track.media.type == 'photo'
                 ? track.media.src
                 : track.media.poster,
@@ -437,6 +526,20 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
                   textAlign: TextAlign.center,
                   style: KashiTextStyles.body.copyWith(color: _Scene.text)),
             ),
+          );
+        }
+        if (state is PlayerLearning) {
+          return LearnView(
+            topBar: _TopBar(
+              state: state,
+              morshedName: null,
+              onSelectMove: _cubit.setIndexAndPlay,
+            ),
+            exercise: _cubit.exerciseAt(state.playingIndex)!,
+            video: state.video,
+            maxVideoHeight: MediaQuery.sizeOf(context).height * .5,
+            onDone: ({required skipped}) =>
+                unawaited(_cubit.finishLearning(skipped: skipped)),
           );
         }
         final index = state.playingIndex;

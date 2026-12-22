@@ -106,14 +106,7 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
           snap.sessionsById[session.id] = session;
           snap.itemsBySessionId[session.id] = allItems
               .where((i) => i.trainingSessionId == session.id)
-              .map((i) => TrainingItem(
-                    id: i.trainingSessionId * 10000 + i.position,
-                    sessionId: i.trainingSessionId,
-                    exerciseId: i.itemId,
-                    position: i.position,
-                    prescription: RepsPresc(i.repsToDo),
-                    isTracked: i.isTracked,
-                  ))
+              .map((i) => i.toDomain())
               .toList()
             ..sort((a, b) => a.position.compareTo(b.position));
         }
@@ -137,16 +130,7 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
     final snap = buildDomainSnapshotFromDomain(
       sessions: hiveSessions.values.map((s) => s.toDomain()).toList(),
       exercises: hiveExercises.map((e) => e.toDomain()).toList(),
-      items: hiveItems
-          .map((i) => TrainingItem(
-                id: i.trainingSessionId * 10000 + i.position,
-                sessionId: i.trainingSessionId,
-                exerciseId: i.itemId,
-                position: i.position,
-                prescription: RepsPresc(i.repsToDo),
-                isTracked: i.isTracked,
-              ))
-          .toList(),
+      items: hiveItems.map((i) => i.toDomain()).toList(),
     );
     _domainSnapshot = snap;
     return snap;
@@ -371,6 +355,8 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
         position: position,
         repsToDo: reps,
         isTracked: detail.item.isTracked,
+        kind: detail.item.kind.name,
+        progressionId: detail.item.progressionId,
       );
     }).toList();
     await itemBox.addAll(hiveItems);

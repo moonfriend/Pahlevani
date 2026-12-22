@@ -172,13 +172,15 @@ class HiveTrainingSessionItemAdapter
       position: fields[2] as int,
       repsToDo: fields[3] as int,
       isTracked: fields[4] == null ? false : fields[4] as bool,
+      kind: fields[5] as String?,
+      progressionId: fields[6] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, HiveTrainingSessionItem obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(7)
       ..writeByte(0)
       ..write(obj.trainingSessionId)
       ..writeByte(1)
@@ -188,7 +190,11 @@ class HiveTrainingSessionItemAdapter
       ..writeByte(3)
       ..write(obj.repsToDo)
       ..writeByte(4)
-      ..write(obj.isTracked);
+      ..write(obj.isTracked)
+      ..writeByte(5)
+      ..write(obj.kind)
+      ..writeByte(6)
+      ..write(obj.progressionId);
   }
 
   @override

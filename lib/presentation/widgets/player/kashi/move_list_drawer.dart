@@ -9,7 +9,7 @@ class MoveListEntry {
   const MoveListEntry({
     required this.name,
     this.nameFa,
-    required this.reps,
+    this.reps,
     this.imageSrc,
     this.isCurrent = false,
     this.isDone = false,
@@ -17,7 +17,9 @@ class MoveListEntry {
 
   final String name;
   final String? nameFa;
-  final int reps;
+
+  /// Null for a Learn item, which has none.
+  final int? reps;
 
   /// The move's photo or video poster; null shows its number only.
   final String? imageSrc;
@@ -160,9 +162,10 @@ class _MoveRow extends StatelessWidget {
                 ],
               ),
             ),
-            Text('${move.reps}×',
-                style: KashiTextStyles.ui
-                    .copyWith(fontSize: 13, color: _Scene.muted)),
+            if (move.reps case final reps?)
+              Text('$reps×',
+                  style: KashiTextStyles.ui
+                      .copyWith(fontSize: 13, color: _Scene.muted)),
           ]),
         ),
       ),

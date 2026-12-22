@@ -5,6 +5,7 @@ import 'package:pahlevani/core/utils/app_logger.dart';
 import 'package:equatable/equatable.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
+import 'package:pahlevani/domain/entities/progression/ladder_progress.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
@@ -17,6 +18,7 @@ import 'package:pahlevani/domain/usecases/audio_catalog/resolve_audio_track.dart
 import 'package:pahlevani/domain/entities/training_session/exercise.dart';
 import 'package:pahlevani/domain/usecases/library/library_moves.dart'
     as catalogue;
+import 'package:pahlevani/domain/usecases/progression/ladder_progress_of.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_sessions_ui_model.dart';
 import 'package:pahlevani/presentation/pages/training_session/download_status.dart';
 
@@ -108,6 +110,24 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
     }
   }
 
+  /// Shows the sessions as they are now, from the device — after a workout,
+  /// which can change a ladder's next session and what is learnt.
+  Future<void> reload() async {
+    try {
+      _currentTSSnapshot = await _sessionRepository.getTrainingSessions();
+    } catch (e, st) {
+      AppLogger.e('Sessions not reloaded', error: e, stackTrace: st);
+      return;
+    }
+    if (!isClosed) {
+      emit(TrainingSessionLoaded(uiModel: buildTrainingSessionsUiModel()));
+    }
+  }
+
+  /// How far the person is on each ladder of [sessionId].
+  List<LadderProgress> ladderProgress(int sessionId) =>
+      sessionLadderProgress(sessionId, _currentTSSnapshot);
+
   /// Loads download statuses from the repository.
   Future<void> loadInitialStatuses() async {
     // No need for loading state here, happens quickly
@@ -153,7 +173,8 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
     final durations = <int, int>{};
     for (final entry in _currentTSSnapshot.itemsBySessionId.entries) {
       final sessionId = entry.key;
-      final items = entry.value;
+      // A Learn video isn't a move, and its length isn't known.
+      final items = entry.value.where((i) => !i.isLearn).toList();
       itemCounts[sessionId] = items.length;
       var total = 0;
       var allKnown = true;
@@ -172,6 +193,7 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
       downloadStatuses: _currentDownloadStatus,
       sessionItemCounts: itemCounts,
       sessionDurations: durations,
+      sessionItems: _currentTSSnapshot.itemsBySessionId,
     );
   }
 

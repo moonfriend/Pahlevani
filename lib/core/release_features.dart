@@ -23,4 +23,10 @@ abstract final class ReleaseFeatures {
   /// it sends a clock-based id that `training_session.id` (int) can't hold.
   /// Let the database hand out the id before switching this on.
   static const trainerAssignment = false;
+
+  /// Progression ladders and Learn items (migrations 0055/0056). Off, the
+  /// sessions that use them are hidden. A build switch rather than a plain
+  /// constant so a test build can turn it on without a code change:
+  /// `--dart-define=PROGRESSION=true`.
+  static const progression = bool.fromEnvironment('PROGRESSION');
 }

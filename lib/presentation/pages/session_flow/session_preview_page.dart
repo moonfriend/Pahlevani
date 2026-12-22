@@ -28,6 +28,7 @@ import '../../bloc/training_session/training_session_cubit.dart';
 import '../../widgets/exercise_image_provider.dart';
 import '../../widgets/kashi/kashi_action_button.dart';
 import '../../widgets/kashi/khatam.dart';
+import '../../widgets/progression/ladder_progress_card.dart';
 import '../../layout/kashi_layout.dart';
 import '../library/learning_card_page.dart';
 import '../library/open_move_card.dart';
@@ -243,13 +244,22 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
     final sessions = context.watch<TrainingSessionCubit>();
     final moves = sessions.getSessionDetail(widget.session.id)?.items ??
         const <ItemDetail>[];
+    // A Learn video's length isn't known; the total is about the moves.
     final seconds = [
-      for (final m in moves) sessions.moveDurationSeconds(m.item),
+      for (final m in moves)
+        m.item.isLearn ? null : sessions.moveDurationSeconds(m.item),
     ];
 
     final totalSeconds =
-        seconds.contains(null) ? null : seconds.fold<int>(0, (a, s) => a + s!);
+        moves.indexed.any((m) => !m.$2.item.isLearn && seconds[m.$1] == null)
+            ? null
+            : seconds.fold<int>(0, (a, s) => a + (s ?? 0));
     final moveRows = [
+      for (final ladder in sessions.ladderProgress(_sessionId))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: LadderProgressCard(progress: ladder),
+        ),
       if (moves.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
@@ -259,7 +269,9 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
       for (var i = 0; i < moves.length; i++)
         _MoveRow(
           number: i + 1,
-          name: moves[i].exercise.name,
+          name: moves[i].item.isLearn
+              ? 'Learn: ${moves[i].exercise.name}'
+              : moves[i].exercise.name,
           reps: _countedTarget(moves[i]),
           seconds: seconds[i],
           onTap: () => _openMove(moves[i], i),
@@ -535,9 +547,10 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final still = _still;
+    final count = moves.where((m) => !m.item.isLearn).length;
     final meta = [
       if (totalSeconds != null) _minutes(totalSeconds!),
-      '${moves.length} ${moves.length == 1 ? 'move' : 'moves'}',
+      '$count ${count == 1 ? 'move' : 'moves'}',
     ].join(' · ');
     final content = Padding(
       padding: embedded

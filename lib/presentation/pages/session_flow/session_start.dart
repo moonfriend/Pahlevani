@@ -55,6 +55,8 @@ Future<void> startSession(
       builder: (_) => AudioPlayerPage(trainingSession: session, mode: mode),
     ),
   );
+  // The workout may have moved a ladder or taught an exercise.
+  unawaited(sessions.reload());
   unawaited(sessions.loadInitialStatuses());
 }
 

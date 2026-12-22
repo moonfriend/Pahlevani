@@ -6,6 +6,7 @@ import '../../../core/theme/kashi/kashi_colors.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
 import '../../layout/kashi_layout.dart';
 import '../../widgets/kashi/kashi_action_button.dart';
+import '../../widgets/kashi/kashi_stepper_button.dart';
 import '../../widgets/kashi/khatam.dart';
 import '_fill_scroll.dart';
 
@@ -145,7 +146,7 @@ class _RepLogPageState extends State<RepLogPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _StepperButton(
+            KashiStepperButton(
               glyph: '−',
               tooltip: 'Fewer',
               onTap: _reps > 0 ? () => setState(() => _reps--) : null,
@@ -171,7 +172,7 @@ class _RepLogPageState extends State<RepLogPage> {
                 ),
               ),
             ),
-            _StepperButton(
+            KashiStepperButton(
               glyph: '+',
               tooltip: 'More',
               onTap: () => setState(() => _reps++),
@@ -202,38 +203,4 @@ class _RepLogPageState extends State<RepLogPage> {
           ),
         ),
       ];
-}
-
-class _StepperButton extends StatelessWidget {
-  const _StepperButton(
-      {required this.glyph, required this.tooltip, required this.onTap});
-
-  final String glyph;
-  final String tooltip;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<KashiColors>()!;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: colors.inset,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 60,
-            child: Center(
-              child: Text(glyph,
-                  style: KashiTextStyles.ui.copyWith(
-                      fontSize: 30,
-                      color: onTap == null
-                          ? colors.textMuted
-                          : colors.textPrimary)),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

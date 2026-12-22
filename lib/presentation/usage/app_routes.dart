@@ -23,6 +23,7 @@ abstract final class AppRoutes {
   static const player = 'player';
   static const complete = 'complete';
   static const repLog = 'rep_log';
+  static const confirmReps = 'confirm_reps';
   static const learningCard = 'learning_card';
   static const calendar = 'calendar';
   static const trainerTools = 'trainer_tools';
@@ -31,6 +32,7 @@ abstract final class AppRoutes {
 
   // ── Dialogs and sheets ──
   static const zoorkhanehConfirm = 'zoorkhaneh_confirm';
+  static const previousLevelQuestion = 'previous_level_question';
   static const downloadDialog = 'download_dialog';
   static const errorDialog = 'error_dialog';
   static const morshedSyncWarning = 'morshed_sync_warning';

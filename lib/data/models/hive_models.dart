@@ -5,6 +5,8 @@ import 'package:pahlevani/data/dtos/movement_info_row.dart';
 import 'package:pahlevani/data/models/hive_type_ids.dart';
 import 'package:pahlevani/domain/entities/training_session/exercise.dart';
 import 'package:pahlevani/domain/entities/training_session/move_variation.dart';
+import 'package:pahlevani/domain/entities/training_session/prescription.dart';
+import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/entities/tracking/movement_key.dart';
 import 'package:pahlevani/domain/entities/tracking/session_completion_record.dart';
@@ -311,12 +313,20 @@ class HiveTrainingSessionItem extends HiveObject {
   @HiveField(4, defaultValue: false)
   final bool isTracked;
 
+  // Migration 0055. Nullable: boxes written before read "a plain exercise".
+  @HiveField(5)
+  final String? kind;
+  @HiveField(6)
+  final int? progressionId;
+
   HiveTrainingSessionItem({
     required this.trainingSessionId,
     required this.itemId,
     required this.position,
     required this.repsToDo,
     this.isTracked = false,
+    this.kind,
+    this.progressionId,
   });
 
   factory HiveTrainingSessionItem.fromJson(Map<String, dynamic> json) =>
@@ -326,6 +336,19 @@ class HiveTrainingSessionItem extends HiveObject {
         position: json['position'] as int,
         repsToDo: json['reps_to_do'] as int,
         isTracked: json['is_tracked'] as bool? ?? false,
+        kind: json['kind'] as String?,
+        progressionId: (json['progression_id'] as num?)?.toInt(),
+      );
+
+  TrainingItem toDomain() => TrainingItem(
+        id: trainingSessionId * 10000 + position,
+        sessionId: trainingSessionId,
+        exerciseId: itemId,
+        position: position,
+        prescription: RepsPresc(repsToDo),
+        isTracked: isTracked,
+        kind: TrainingItemKind.parse(kind),
+        progressionId: progressionId,
       );
 
   Map<String, dynamic> toJson() => {
@@ -334,6 +357,8 @@ class HiveTrainingSessionItem extends HiveObject {
         'position': position,
         'reps_to_do': repsToDo,
         'is_tracked': isTracked,
+        if (kind != null) 'kind': kind,
+        if (progressionId != null) 'progression_id': progressionId,
       };
 }
 

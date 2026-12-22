@@ -10,6 +10,7 @@ import 'package:pahlevani/domain/repositories/download_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/usecases/audio_catalog/effective_morshed.dart';
 import 'package:pahlevani/domain/usecases/audio_catalog/resolve_audio_track.dart';
+import 'package:pahlevani/domain/usecases/player/resolve_learning_video.dart';
 import 'package:pahlevani/domain/usecases/player/resolve_move_media.dart';
 
 /// One move of a session, ready to play: the exercise it comes from and the
@@ -24,18 +25,29 @@ class PlaybackItem {
   /// media and reps.
   final TrainingItemWithAudio track;
 
-  const PlaybackItem({required this.source, required this.track});
+  /// A Learn item: its video, played instead of recordings. Null for moves.
+  final String? learningVideo;
+
+  const PlaybackItem(
+      {required this.source, required this.track, this.learningVideo});
 }
 
 /// Everything the player needs for one session.
 class PlaybackQueue {
   final List<PlaybackItem> items;
 
-  /// Some recording isn't on the device; the player must offer the download
+  /// Some recording (or Learn video) isn't on the device; the player must offer the download
   /// instead of playing (sessions never stream on native platforms).
   final bool audioMissing;
 
-  const PlaybackQueue({required this.items, required this.audioMissing});
+  /// The level each of the session's ladders is played at (ladder id →
+  /// level id), taken together with the items so a later sync can't disagree.
+  final Map<int, int> ladderLevels;
+
+  const PlaybackQueue(
+      {required this.items,
+      required this.audioMissing,
+      this.ladderLevels = const {}});
 }
 
 /// Gathers what the player needs to play a session: its moves, each move's
@@ -58,8 +70,10 @@ class BuildPlaybackQueue {
   /// [useRemoteMedia]: play remote URLs instead of downloaded files — the web
   /// app, which has no local file cache and streams. (A parameter rather
   /// than `kIsWeb` because the domain layer doesn't import Flutter.)
+  ///
+  /// [withLearnItems]: include the session's Learn items (Learning mode).
   Future<PlaybackQueue> call(int sessionId,
-      {required bool useRemoteMedia}) async {
+      {required bool useRemoteMedia, bool withLearnItems = true}) async {
     final snap = await _sessions.getTrainingSessions();
     final audioTracks = await _audioCatalog.getMovementAudioTracks();
     final morshedId = effectiveMorshedId(
@@ -69,10 +83,36 @@ class BuildPlaybackQueue {
 
     final items = <PlaybackItem>[];
     var audioMissing = false;
+    final ladderLevels = <int, int>{};
     for (final item
         in snap.itemsBySessionId[sessionId] ?? const <TrainingItem>[]) {
       final rawExercise = snap.exercisesById[item.exerciseId];
       if (rawExercise == null) continue;
+
+      if (item.isLearn) {
+        // Nothing to teach without a video, and no recording to play.
+        if (!withLearnItems || !rawExercise.hasLearningVideo) continue;
+        final video = await ResolveLearningVideo(_downloads)(
+            rawExercise.videoUrl,
+            useRemoteMedia: useRemoteMedia);
+        if (video == null) audioMissing = true;
+        items.add(PlaybackItem(
+          source: ItemDetail(item: item, exercise: rawExercise),
+          track: TrainingItemWithAudio(
+            id: item.id.toString(),
+            title: 'Learn: ${rawExercise.name}',
+            recordings: const [],
+            media: rawExercise.media,
+          ),
+          learningVideo: video ?? '',
+        ));
+        continue;
+      }
+      final step = snap.ladderSteps[item.progressionId];
+      if (step != null) {
+        final ladder = snap.laddersById[item.progressionId]!;
+        ladderLevels[ladder.id] = ladder.levels[step.levelIndex].id;
+      }
 
       final resolvedTracks = resolveAudioTracks(
         movementTypeId: rawExercise.movementTypeId,
@@ -131,7 +171,8 @@ class BuildPlaybackQueue {
         ),
       ));
     }
-    return PlaybackQueue(items: items, audioMissing: audioMissing);
+    return PlaybackQueue(
+        items: items, audioMissing: audioMissing, ladderLevels: ladderLevels);
   }
 }
 

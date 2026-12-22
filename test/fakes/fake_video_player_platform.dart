@@ -40,6 +40,9 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
         size: const Size(1280, 720),
       ));
 
+  void sendCompleted(int playerId) => _controllers[playerId]!
+      .add(VideoEvent(eventType: VideoEventType.completed));
+
   @override
   Stream<VideoEvent> videoEventsFor(int playerId) =>
       _controllers[playerId]!.stream;

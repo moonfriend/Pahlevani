@@ -83,6 +83,23 @@ final class PlayerReady extends SessionPlayerState {
   List<Object?> get props => [...super.props, waitingForGo];
 }
 
+/// A Learn item: its video plays on the stage, with its own sound, until it
+/// ends or is skipped. The session's audio is stopped meanwhile.
+final class PlayerLearning extends SessionPlayerState {
+  const PlayerLearning({
+    required super.tracks,
+    required super.playingIndex,
+    super.isMuted,
+    required this.video,
+  });
+
+  /// A local file, or a URL on the web.
+  final String video;
+
+  @override
+  List<Object?> get props => [...super.props, video];
+}
+
 /// A counted move has just been played: playback is paused while the user
 /// confirms how many reps they did (the Rep log). [playingIndex] is that
 /// move.

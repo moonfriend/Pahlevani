@@ -18,8 +18,20 @@ import 'passive_video.dart';
 /// people get through a long explanation faster.
 class ExerciseDemoVideoPlayer extends StatefulWidget {
   const ExerciseDemoVideoPlayer(
-      {super.key, required this.src, this.controlsTop = 8});
+      {super.key,
+      required this.src,
+      this.controlsTop = 8,
+      this.autoplay = false,
+      this.onEnded});
   final String src;
+
+  /// Starts by itself — for a Learn item, where the user already pressed
+  /// Start and the video is the next thing in the session.
+  final bool autoplay;
+
+  /// Called once when the video has played to its end. Without it the video
+  /// loops.
+  final VoidCallback? onEnded;
 
   /// Distance of the speed button from the top — larger when something sits
   /// above it (the learning card's video toggle).
@@ -33,6 +45,7 @@ class ExerciseDemoVideoPlayer extends StatefulWidget {
 class _ExerciseDemoVideoPlayerState extends State<ExerciseDemoVideoPlayer> {
   late final VideoPlayerController _controller;
   bool _ready = false;
+  bool _ended = false;
 
   /// A tap shows the progress bar for a while, so the user can skip.
   bool _showProgress = false;
@@ -50,10 +63,12 @@ class _ExerciseDemoVideoPlayerState extends State<ExerciseDemoVideoPlayer> {
         ? VideoPlayerController.networkUrl(Uri.parse(widget.src))
         : VideoPlayerController.file(File(widget.src));
     _controller
-      ..setLooping(true)
+      ..setLooping(widget.onEnded == null)
       ..addListener(_onTick)
       ..initialize().then((_) {
-        if (mounted) setState(() => _ready = true);
+        if (!mounted) return;
+        setState(() => _ready = true);
+        if (widget.autoplay) unawaited(_controller.play());
       }).catchError((_) {
         // Corrupt/unreadable local file — fail silently, same convention as
         // the player stage's _ExerciseVideo.
@@ -68,7 +83,12 @@ class _ExerciseDemoVideoPlayerState extends State<ExerciseDemoVideoPlayer> {
   }
 
   void _onTick() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_controller.value.isCompleted && !_ended) {
+      _ended = true;
+      widget.onEnded?.call();
+    }
+    setState(() {});
   }
 
   void _togglePlay() {
