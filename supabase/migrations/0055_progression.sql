@@ -98,3 +98,81 @@ create policy "progression_select_activated" on public.progression
 drop policy if exists "progression_level_select_activated" on public.progression_level;
 create policy "progression_level_select_activated" on public.progression_level
   for select using ((select public.is_activated()));
+
+-- ── Save a ladder from admin: all of it or nothing ────────────────────────
+-- Existing levels keep their id (workouts refer to it), new ones get one,
+-- missing ones are deleted — refused if someone trained at them. Also
+-- refreshes the fallback on the session items that use the ladder.
+create or replace function public.save_progression(ladder jsonb)
+returns bigint
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  ladder_id bigint := (ladder->>'id')::bigint;
+  levels jsonb := ladder->'levels';
+  level jsonb;
+  level_position int := 0;
+begin
+  if jsonb_typeof(levels) is distinct from 'array' or jsonb_array_length(levels) = 0 then
+    raise exception 'A ladder needs at least one level';
+  end if;
+
+  if ladder_id is null then
+    insert into public.progression (name, goal)
+    values (ladder->>'name', ladder->>'goal') returning id into ladder_id;
+  else
+    update public.progression
+      set name = ladder->>'name', goal = ladder->>'goal', updated_at = now()
+      where id = ladder_id;
+    if not found then raise exception 'No ladder with id %', ladder_id; end if;
+  end if;
+
+  delete from public.progression_level l
+    where l.progression_id = ladder_id
+      and l.id not in (select (x->>'id')::bigint from jsonb_array_elements(levels) x
+                       where x->>'id' is not null);
+
+  for level in select value from jsonb_array_elements(levels) loop
+    level_position := level_position + 1;
+    if level->>'id' is null then
+      insert into public.progression_level
+        (progression_id, position, exercise_id, standards,
+         growth_percent, regress_below_percent, regress_below_set_percent)
+      values (ladder_id, level_position, (level->>'exercise_id')::bigint, level->'standards',
+              (level->>'growth_percent')::int, (level->>'regress_below_percent')::int,
+              (level->>'regress_below_set_percent')::int);
+    else
+      update public.progression_level set
+        position = level_position,
+        exercise_id = (level->>'exercise_id')::bigint,
+        standards = level->'standards',
+        growth_percent = (level->>'growth_percent')::int,
+        regress_below_percent = (level->>'regress_below_percent')::int,
+        regress_below_set_percent = (level->>'regress_below_set_percent')::int,
+        updated_at = now()
+      where id = (level->>'id')::bigint and progression_id = ladder_id;
+      if not found then raise exception 'Level % is not on this ladder', level->>'id'; end if;
+    end if;
+  end loop;
+
+  update public.training_session_item set
+    exercise_id = (levels->0->>'exercise_id')::bigint,
+    reps_to_do = (levels->0->'standards'->0->>0)::int
+  where progression_id = ladder_id;
+
+  return ladder_id;
+end;
+$$;
+
+revoke all on function public.save_progression(jsonb) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.save_progression(jsonb) from anon, authenticated;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.save_progression(jsonb) to service_role;
+  end if;
+end $$;

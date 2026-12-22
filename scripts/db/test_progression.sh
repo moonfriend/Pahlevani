@@ -138,6 +138,38 @@ select pg_temp.check((select count(*) from public.progression_level) = 0
 reset role;
 select pg_temp.check((select goal from public.progression) = 'full push-up', 'app cannot change a ladder');
 
+-- ── Saving a ladder from admin ──
+create function pg_temp.ladder(id bigint, levels jsonb) returns jsonb language sql as $$
+  select jsonb_build_object('id', id, 'name', 'Saved', 'goal', 'a goal', 'levels',
+    (select jsonb_agg('{"growth_percent":12,"regress_below_percent":80,"regress_below_set_percent":70}'::jsonb || l)
+     from jsonb_array_elements(levels) l)) $$;
+select set_config('t.saved', public.save_progression(pg_temp.ladder(null,
+  '[{"exercise_id":1,"standards":[[5]]},{"exercise_id":2,"standards":[[7,7]]}]'))::text, false);
+create temp table level_ids as select id, position from public.progression_level
+  where progression_id = current_setting('t.saved')::bigint;
+update public.training_session_item set progression_id = current_setting('t.saved')::bigint
+  where ctid = (select max(ctid) from public.training_session_item);
+select public.save_progression(pg_temp.ladder(current_setting('t.saved')::bigint, (
+  select jsonb_agg(jsonb_build_object('id', id, 'exercise_id', 2, 'standards', '[[9,9]]'::jsonb) order by position desc)
+         || '[{"exercise_id":1,"standards":[[3]]}]' from level_ids)));
+select pg_temp.check((select array_agg(l.position order by i.position) = array[2, 1]
+  from public.progression_level l join level_ids i using (id)), 'levels swap and keep their ids');
+select pg_temp.check((select count(*) = 3 from public.progression_level
+  where progression_id = current_setting('t.saved')::bigint), 'a level is added');
+select pg_temp.check((select exercise_id = 2 and reps_to_do = 9 from public.training_session_item
+  where progression_id = current_setting('t.saved')::bigint), 'the fallback for old apps follows');
+select pg_temp.refused(format($q$ select public.save_progression(pg_temp.ladder(%s,
+  '[{"exercise_id":1,"standards":[[4],[3]]}]')) $q$, current_setting('t.saved')), 'saving bad standards');
+select pg_temp.check((select count(*) = 3 from public.progression_level
+  where progression_id = current_setting('t.saved')::bigint), 'and nothing of it is kept');
+select pg_temp.refused($q$ select public.save_progression('{"name":"x","goal":"y","levels":[]}') $q$, 'a ladder without levels');
+set role authenticated;
+select pg_temp.refused($q$ select public.save_progression('{}') $q$, 'app calls the admin save');
+reset role;
+update public.training_session_item set progression_id = null
+  where progression_id = current_setting('t.saved')::bigint;
+delete from public.progression where id = current_setting('t.saved')::bigint;
+
 -- ── Workouts ──
 create function pg_temp.run(at text, session int default 1) returns jsonb language sql as $$
   select jsonb_build_object(
