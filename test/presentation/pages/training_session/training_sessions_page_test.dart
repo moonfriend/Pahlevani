@@ -1,6 +1,8 @@
+import 'package:pahlevani/domain/entities/auth/consent.dart';
 import 'package:pahlevani/presentation/widgets/common/download_ring.dart';
 import 'package:pahlevani/domain/repositories/download_preferences_repository.dart';
 import 'package:pahlevani/domain/repositories/media_size_repository.dart';
+import 'package:pahlevani/domain/entities/auth/app_user.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
 import 'package:pahlevani/domain/entities/download/download_progress.dart';
 import 'package:flutter/material.dart';
@@ -155,14 +157,16 @@ final _snapshot = DomainSnapshot(
 
 const _photoUrl = 'https://cdn/shena.jpg';
 
-Widget _buildHarness(TrainingSessionCubit cubit, SettingsCubit settingsCubit) {
+Widget _buildHarness(TrainingSessionCubit cubit, SettingsCubit settingsCubit,
+    {AppUser? user}) {
   return MultiBlocProvider(
     providers: [
       BlocProvider.value(value: cubit),
       BlocProvider.value(value: settingsCubit),
       BlocProvider<AuthCubit>(
         create: (_) =>
-            AuthCubit(repository: FakeAuthRepository())..initialize(),
+            AuthCubit(repository: FakeAuthRepository(initialUser: user))
+              ..initialize(),
       ),
     ],
     child: MaterialApp(
@@ -291,6 +295,34 @@ void main() {
     expect(find.text('Refresh'), findsOneWidget);
     expect(find.text('Light mode'), findsOneWidget); // default theme is dark
     expect(find.text('Sign in'), findsOneWidget); // default auth is anonymous
+  });
+
+  testWidgets('a trainer gets no "Assign to a trainee": it cannot save yet',
+      (tester) async {
+    final cubit = TrainingSessionCubit(
+      sessionRepository: _StubRepository(_snapshot),
+      downloadRepository: _StubDownloadRepository(),
+      audioCatalogRepository: FakeAudioCatalogRepository(),
+    );
+    final settingsCubit = SettingsCubit();
+    addTearDown(cubit.close);
+    addTearDown(settingsCubit.close);
+    await cubit.fetchTrainingSessions();
+
+    await tester.pumpWidget(_buildHarness(cubit, settingsCubit,
+        user: const AppUser(
+            id: 't',
+            email: 'coach@example.com',
+            consentAccepted: true,
+            termsVersion: currentTermsVersion,
+            isTrainer: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Play in Zoorkhaneh mode'), findsOneWidget,
+        reason: "the session's menu is open");
+    expect(find.text('Assign to a trainee'), findsNothing);
   });
 
   testWidgets('tapping theme in the overflow menu toggles dark/light mode',

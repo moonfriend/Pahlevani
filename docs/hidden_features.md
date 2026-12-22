@@ -18,6 +18,12 @@ switches. Flip one to `true` to bring its feature back.
 | `shamseh` | The shamseh on the Complete screen (one tile per session). Release 1 shows today as a starred calendar day instead | `pages/session_flow/complete_page.dart` (`showShamseh`), `widgets/kashi/shamseh.dart` |
 | `moveVariations` | Lighter/Harder on the learning card; the card shows the session's reps instead | `pages/library/learning_card_page.dart` (`LearningCardPage.showVariations`) |
 | `repLogging` | The Rep log after each counted move, then the reps on Complete and in history. Counted (tracked) moves still show the rep counter without it | `SessionPlayerCubit` (`repLogging` param), `AudioPlayerPage.repLogging`, `pages/session_flow/rep_log_page.dart`. The first update replaces it with Shena/Meel totals on Complete. |
+| `trainerAssignment` | "Assign to a trainee" in a session's ⋮ menu. **Broken, fix before switching on:** it saves with a clock-based id (milliseconds) that the `int` column `training_session.id` can't hold. The database should hand out the id | `pages/training_session/training_sessions_page.dart`, `TrainingSessionRepositoryImpl.saveOwnedSession` |
+
+## Removed from the player
+
+The ⋮ menu with "Edit session" (it saved a private copy on the device).
+Sessions are written in the admin panel.
 
 ## Removed from Home (restore from git)
 
@@ -49,7 +55,7 @@ entry point for these features, so they are hidden with it:
 - **Create and edit your own session** (`pages/training_session/edit_training_session_page.dart`),
   plus edit-a-copy, download and delete in a session's ⋮ menu.
 - **Trainer: "Assign to a trainee"** (`pages/trainer/assign_session_page.dart`), in a
-  session's ⋮ menu for trainers. **Trainers (`profiles.is_trainer`) still reach the
+  session's ⋮ menu for trainers; also off by its own switch (see above). **Trainers (`profiles.is_trainer`) still reach the
   whole list from Profile → Trainer tools**; nobody else can.
 
 The Linux integration journeys for this list (list renders, overflow menus,

@@ -1,3 +1,4 @@
+import 'package:pahlevani/core/release_features.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -235,7 +236,7 @@ class _TrainingSessionPageState extends State<TrainingSessionPage> {
               _openEdit(session);
             },
           ),
-          if (isTrainer)
+          if (ReleaseFeatures.trainerAssignment && isTrainer)
             ListTile(
               leading: const Icon(Icons.person_add_alt_1_rounded),
               title: const Text('Assign to a trainee',

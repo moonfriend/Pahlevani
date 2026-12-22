@@ -18,4 +18,9 @@ abstract final class ReleaseFeatures {
   /// The shamseh on the Complete screen (one tile per session). Release 1
   /// marks the day in the calendar instead.
   static const shamseh = false;
+
+  /// "Assign to a trainee" in a session's ⋮ menu (trainers). It cannot save:
+  /// it sends a clock-based id that `training_session.id` (int) can't hold.
+  /// Let the database hand out the id before switching this on.
+  static const trainerAssignment = false;
 }
