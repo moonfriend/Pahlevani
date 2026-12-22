@@ -225,7 +225,7 @@ lib/
                      (SessionPlayerCubit, MoveProgressCubit) + pages/player/ — see "Data flow (playing a session)"
 
 test/                mirrors lib/; shared fakes in test/fakes/ (no credentials needed)
-supabase/migrations/ numbered SQL — next free number is 0054 (0047/0048 = Release 1 legacy read bridge + cutover, see scripts/db/rehearse_prod_migrations.sh; 0049 = terms version setting; 0050 = audio variants; 0051/0052 = usage study, docs/usage_study/; 0053 = Steady memberships); never reuse a number
+supabase/migrations/ numbered SQL — next free number is 0057 (0054 is taken by `feat/path-7khan`; 0055/0056 = progression ladder, docs/decisions/progression_ladder.md; 0047/0048 = Release 1 legacy read bridge + cutover, see scripts/db/rehearse_prod_migrations.sh; 0049 = terms version setting; 0050 = audio variants; 0051/0052 = usage study, docs/usage_study/; 0053 = Steady memberships); never reuse a number
 scripts/             admin.py (Streamlit admin), with_admin_creds.sh, wt.sh (worktrees), one-off tools
 docs/                plans and runbooks
 ```
@@ -298,6 +298,9 @@ Google, invite codes), trainer session assignment, version gate, web build (Clou
 Deliberately **not** on `main` yet (still in development): the **Path** progression backbone
 (`feat/path-backbone`) and the **Fitness Test** module (`feat/fitness-test`), integrated together
 on `integrate/path-fitness`. Don't build on them from `main`-based branches.
+
+Built but switched off: the **progression ladder** (`--dart-define=PROGRESSION=true`), see
+`docs/hidden_features.md`.
 
 Next up:
 - **Kashi UX redesign** on `new-ux-design` — done step by step with the user. Design source
