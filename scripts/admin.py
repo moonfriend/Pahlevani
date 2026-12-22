@@ -38,6 +38,7 @@ from supabase import create_client, Client
 
 from check_session_audio_coverage import run_coverage_check
 from media_assets import MediaAsset, record_media_asset
+from mp3_length_header import with_length_header
 from movement_learning_content import (
     MAX_CUES,
     LearningContent,
@@ -2659,7 +2660,8 @@ def tab_audio_tracks():
                 r2_key = audio_track_r2_key(
                     R2_AUDIO_TRACK_PREFIX, batch_morshed_label,
                     type_key_by_id[type_id], existing_keys)
-                url = upload_bytes_to_r2(data, r2_key, "audio/mpeg")
+                url = upload_bytes_to_r2(
+                    with_length_header(data), r2_key, "audio/mpeg")
                 existing_keys.add(r2_key)
                 get_client().table("movement_audio_track").insert({
                     "movement_type_id": type_id,
