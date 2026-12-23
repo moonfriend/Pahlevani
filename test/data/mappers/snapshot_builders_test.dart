@@ -86,6 +86,46 @@ void main() {
       expect(snap.isEmpty, isTrue);
     });
 
+    test('movements carry their equipment and place in the family', () {
+      final movements = buildDomainSnapshot(
+        sessionRows: [],
+        itemRows: [],
+        movementRows: [movementRow(1), movementRow(2), movementRow(3)],
+        equipmentRows: [
+          {
+            'name': 'Meel',
+            'movement_equipment': [
+              {'movement_id': 1}
+            ]
+          },
+          {
+            'name': 'Sang',
+            'movement_equipment': [
+              {'movement_id': 1}
+            ]
+          },
+          {'name': 'Kabbade', 'movement_equipment': []},
+        ],
+        familyRows: [
+          {
+            'id': 7,
+            'main_movement_id': 2,
+            'movement_family_member': [
+              {'movement_id': 2, 'position': 2},
+              {'movement_id': 1, 'position': 1},
+            ]
+          },
+        ],
+      ).movementsById;
+      expect(movements[1]!.equipment, ['Meel', 'Sang']);
+      expect(movements[2]!.equipment, isEmpty);
+      expect(movements[1]!.family,
+          const FamilyPlace(id: 7, position: 1, isMain: false));
+      expect(movements[2]!.family,
+          const FamilyPlace(id: 7, position: 2, isMain: true));
+      expect(movements[3]!.family, isNull);
+    });
+
     test('sessions are keyed by id', () {
       final snap = buildDomainSnapshot(
         sessionRows: [sessionRow(1), sessionRow(2)],

@@ -35,7 +35,7 @@ const _shena = Movement(
 );
 const _charkh = Movement(id: 102, name: 'Charkh', movementTypeId: 8);
 
-DomainSnapshot _snapshot() => DomainSnapshot(
+DomainSnapshot _snapshot({List<String> equipment = const []}) => DomainSnapshot(
       sessionsById: {1: _session},
       itemsBySessionId: {
         1: const [
@@ -54,7 +54,16 @@ DomainSnapshot _snapshot() => DomainSnapshot(
               prescription: RepsPresc(3)),
         ],
       },
-      movementsById: {101: _shena, 102: _charkh},
+      movementsById: {
+        101: _shena,
+        102: equipment.isEmpty
+            ? _charkh
+            : Movement(
+                id: 102,
+                name: 'Charkh',
+                movementTypeId: 8,
+                equipment: equipment),
+      },
     );
 
 final _catalogRepo = FakeAudioCatalogRepository(
@@ -75,7 +84,8 @@ final _catalogRepo = FakeAudioCatalogRepository(
 );
 
 Future<List<PlayerMode>> _pump(WidgetTester tester,
-    {Size size = const Size(360, 740), TrainingSession? session}) async {
+    {Size size = const Size(360, 740),
+    List<String> equipment = const []}) async {
   final started = <PlayerMode>[];
   await getIt.reset();
   registerDownloadDialogFakes(_catalogRepo);
@@ -85,7 +95,8 @@ Future<List<PlayerMode>> _pump(WidgetTester tester,
 
   _catalogRepo.selectedMorshedId = null;
   final sessions = TrainingSessionCubit(
-    sessionRepository: FakeTrainingSessionRepository(_snapshot()),
+    sessionRepository:
+        FakeTrainingSessionRepository(_snapshot(equipment: equipment)),
     downloadRepository: FakeDownloadRepository(),
     audioCatalogRepository: _catalogRepo,
   );
@@ -107,7 +118,7 @@ Future<List<PlayerMode>> _pump(WidgetTester tester,
     child: MaterialApp(
       theme: PahlevaniTheme.dark(),
       home: SessionPreviewPage(
-        session: session ?? _session,
+        session: _session,
         onStart: (_, mode) => started.add(mode),
       ),
     ),
@@ -243,28 +254,31 @@ void main() {
     });
   }
 
-  group('meel guide', () {
-    final meelSession = TrainingSession(
-        id: 1,
-        title: 'Full Pahlevani',
-        description: '',
-        difficulty: 1,
-        needsMeel: true);
-
-    testWidgets('a session that needs meel links to the meel guide',
+  group('equipment', () {
+    testWidgets('a session whose moves need meel links to the meel guide',
         (tester) async {
-      await _pump(tester, session: meelSession);
+      await _pump(tester, equipment: ['Meel']);
       expect(find.text('This session needs meel.'), findsOneWidget);
       expect(find.text('How to get your meel'), findsOneWidget);
     });
 
     testWidgets('on tablet and web too', (tester) async {
-      await _pump(tester, session: meelSession, size: const Size(1280, 800));
+      await _pump(tester, equipment: ['Meel'], size: const Size(1280, 800));
       expect(find.text('How to get your meel'), findsOneWidget);
     });
 
-    testWidgets('a session without meel says nothing about it', (tester) async {
+    testWidgets('names everything, and has no meel guide without meel',
+        (tester) async {
+      await _pump(tester, equipment: ['Sang', 'Kabbade', 'Box']);
+      expect(find.text('This session needs box, kabbade and sang.'),
+          findsOneWidget);
+      expect(find.text('How to get your meel'), findsNothing);
+    });
+
+    testWidgets('a session without equipment says nothing about it',
+        (tester) async {
       await _pump(tester);
+      expect(find.textContaining('This session needs'), findsNothing);
       expect(find.text('How to get your meel'), findsNothing);
     });
   });

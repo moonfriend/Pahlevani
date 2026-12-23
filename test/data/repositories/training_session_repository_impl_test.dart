@@ -74,6 +74,12 @@ class _FakeRemoteDataSource implements TrainingSessionRemoteDataSource {
   @override
   Future<List<Map<String, dynamic>>> fetchMovementInfoTable() async => [];
 
+  @override
+  Future<List<Map<String, dynamic>>> fetchEquipment() async => [];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchMovementFamilies() async => [];
+
   // ── assignSessionToTrainee() call tracking ──────────────────────────────
   final List<Map<String, dynamic>> upsertedSessions = [];
   final List<({int sessionId, List<Map<String, dynamic>> items})>

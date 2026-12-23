@@ -8,7 +8,7 @@ import 'home_page.dart';
 const IconData sessionDownloadedIcon = Icons.download_done_rounded;
 
 /// A session as a compact card: title, length and moves, a play square,
-/// and NEEDS MEEL (set in admin) or NO EQUIPMENT. Home's small cards and the
+/// and what it needs (from its moves) or NO EQUIPMENT. Home's small cards and the
 /// Library's session list. Long-press opens the session's hidden menu.
 class SessionCard extends StatelessWidget {
   const SessionCard(
@@ -55,9 +55,12 @@ class SessionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                        session.session.needsMeel
-                            ? 'NEEDS MEEL'
-                            : 'NO EQUIPMENT',
+                        session.equipment.isEmpty
+                            ? 'NO EQUIPMENT'
+                            : 'NEEDS ${session.equipment.join(', ')}'
+                                .toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: KashiTextStyles.label
                             .copyWith(fontSize: 10, color: colors.textMuted)),
                     Text(title,

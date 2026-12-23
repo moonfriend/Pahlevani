@@ -62,8 +62,8 @@ class HiveTrainingSession extends HiveObject {
   @HiveField(10)
   final int? homePosition;
 
-  @HiveField(11, defaultValue: false)
-  final bool needsMeel;
+  // Field 11 formerly held needsMeel: equipment belongs to the movement now.
+  // Never reuse.
 
   HiveTrainingSession({
     required this.id,
@@ -77,7 +77,6 @@ class HiveTrainingSession extends HiveObject {
     this.deprecatedAssignedToUserId,
     this.ownerTrainerId,
     this.homePosition,
-    this.needsMeel = false,
   });
 
   factory HiveTrainingSession.fromJson(Map<String, dynamic> json) {
@@ -94,7 +93,6 @@ class HiveTrainingSession extends HiveObject {
       isPublic: json['is_public'] as bool? ?? true,
       ownerTrainerId: json['owner_trainer_id'] as String?,
       homePosition: (json['home_position'] as num?)?.toInt(),
-      needsMeel: json['needs_meel'] as bool? ?? false,
     );
   }
 
@@ -109,7 +107,6 @@ class HiveTrainingSession extends HiveObject {
         'is_public': isPublic ?? true,
         if (ownerTrainerId != null) 'owner_trainer_id': ownerTrainerId,
         if (homePosition != null) 'home_position': homePosition,
-        'needs_meel': needsMeel,
       };
 
   factory HiveTrainingSession.fromDomain(TrainingSession s) {
@@ -124,7 +121,6 @@ class HiveTrainingSession extends HiveObject {
       isPublic: s.isPublic,
       ownerTrainerId: s.ownerTrainerId,
       homePosition: s.homePosition,
-      needsMeel: s.needsMeel,
     );
   }
 
@@ -140,7 +136,6 @@ class HiveTrainingSession extends HiveObject {
       isPublic: isPublic ?? true,
       ownerTrainerId: ownerTrainerId,
       homePosition: homePosition,
-      needsMeel: needsMeel,
     );
   }
 }
@@ -211,6 +206,20 @@ class HiveMovement extends HiveObject {
   @HiveField(21)
   final String? variationsJson;
 
+  // Equipment and family (migration 0059). Nullable: boxes written before
+  // read as "none".
+  @HiveField(22)
+  final List<String>? equipment;
+
+  @HiveField(23)
+  final int? familyId;
+
+  @HiveField(24)
+  final int? familyPosition;
+
+  @HiveField(25)
+  final bool? isFamilyMain;
+
   HiveMovement({
     required this.id,
     required this.name,
@@ -227,6 +236,10 @@ class HiveMovement extends HiveObject {
     this.cues,
     this.steps,
     this.variationsJson,
+    this.equipment,
+    this.familyId,
+    this.familyPosition,
+    this.isFamilyMain,
   });
 
   // audioFileUrl/durationSeconds/audioAnchorMs are deliberately not cached
@@ -247,6 +260,10 @@ class HiveMovement extends HiveObject {
         movementTypeId: e.movementTypeId,
         cues: e.cues,
         steps: e.steps,
+        equipment: e.equipment,
+        familyId: e.family?.id,
+        familyPosition: e.family?.position,
+        isFamilyMain: e.family?.isMain,
         variationsJson: e.variations.isEmpty
             ? null
             : jsonEncode([
@@ -266,6 +283,13 @@ class HiveMovement extends HiveObject {
         cues: cues ?? const [],
         steps: steps ?? const [],
         variations: _decodeVariations(variationsJson),
+        equipment: equipment ?? const [],
+        family: familyId == null
+            ? null
+            : FamilyPlace(
+                id: familyId!,
+                position: familyPosition ?? 0,
+                isMain: isFamilyMain ?? false),
         media: MovementMedia(
           type: mediaType ?? 'none',
           src: mediaSrc,

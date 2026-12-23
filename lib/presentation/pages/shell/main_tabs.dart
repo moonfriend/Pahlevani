@@ -38,6 +38,7 @@ List<ShellTab> mainTabs() => [
         builder: (_) => BlocBuilder<TrainingSessionCubit, TrainingSessionState>(
           builder: (context, state) => LibraryPage(
             moves: context.read<TrainingSessionCubit>().libraryMoves,
+            versions: context.read<TrainingSessionCubit>().libraryVersions,
             sessions: homeSessionsFrom(state),
             downloadedIds: downloadedSessionIdsFrom(state),
             onOpenSession: (s) =>

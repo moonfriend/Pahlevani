@@ -10,6 +10,7 @@ class TrainingSessionsUiModel extends Equatable {
     this.sessionItemCounts = const {},
     this.sessionDurations = const {},
     this.sessionItems = const {},
+    this.sessionEquipment = const {},
   });
 
   final List<TrainingSession> trainingSessions;
@@ -25,12 +26,16 @@ class TrainingSessionsUiModel extends Equatable {
   /// ladder count as a change even when moves and minutes stay the same.
   final Map<int, List<TrainingItem>> sessionItems;
 
+  /// What each session needs, by name; empty for nothing.
+  final Map<int, List<String>> sessionEquipment;
+
   TrainingSessionsUiModel copyWith({
     List<TrainingSession>? trainingSessions,
     Map<int, DownloadStatus>? downloadStatuses,
     Map<int, int>? sessionItemCounts,
     Map<int, int>? sessionDurations,
     Map<int, List<TrainingItem>>? sessionItems,
+    Map<int, List<String>>? sessionEquipment,
   }) {
     return TrainingSessionsUiModel(
       trainingSessions: trainingSessions ?? this.trainingSessions,
@@ -38,6 +43,7 @@ class TrainingSessionsUiModel extends Equatable {
       sessionItemCounts: sessionItemCounts ?? this.sessionItemCounts,
       sessionDurations: sessionDurations ?? this.sessionDurations,
       sessionItems: sessionItems ?? this.sessionItems,
+      sessionEquipment: sessionEquipment ?? this.sessionEquipment,
     );
   }
 
@@ -47,6 +53,7 @@ class TrainingSessionsUiModel extends Equatable {
         downloadStatuses,
         sessionItemCounts,
         sessionDurations,
-        sessionItems
+        sessionItems,
+        sessionEquipment
       ];
 }

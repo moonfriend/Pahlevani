@@ -1,3 +1,4 @@
+import 'package:pahlevani/data/datasources/supabase_errors.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Abstract interface for remote training_session data operations.
@@ -6,6 +7,11 @@ abstract class TrainingSessionRemoteDataSource {
   Future<List<Map<String, dynamic>>> fetchTrainingSessionItemTable();
   Future<List<Map<String, dynamic>>> fetchMovementTable();
   Future<List<Map<String, dynamic>>> fetchMovementInfoTable();
+
+  /// Equipment with the movements that need it embedded, and families with
+  /// their members embedded (migration 0059); empty on a database without.
+  Future<List<Map<String, dynamic>>> fetchEquipment();
+  Future<List<Map<String, dynamic>>> fetchMovementFamilies();
 
   /// Trainer-only (RLS: supabase/migrations/0014_session_assignment.sql).
   /// A real remote write — this is what makes an assigned session actually
@@ -79,9 +85,29 @@ class TrainingSessionRemoteDataSourceImpl
       return List<Map<String, dynamic>>.from(
           response.cast<Map<String, dynamic>>());
     } catch (e) {
-      // movement_info may not exist yet (pre-0005). Absence just means no
-      // extra detail on the info page — safe to ignore.
-      return [];
+      throw Exception('Failed to fetch movement_info table: $e');
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchEquipment() => _emptyIfMissing(_client
+      .from('equipment')
+      .select('name, movement_equipment(movement_id)'));
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchMovementFamilies() => _emptyIfMissing(
+      // Two foreign keys link these tables, so the one to follow is named.
+      _client.from('movement_family').select('id, main_movement_id, '
+          'movement_family_member!movement_family_member_family_id_fkey'
+          '(movement_id, position)'));
+
+  Future<List<Map<String, dynamic>>> _emptyIfMissing(
+      Future<List<Map<String, dynamic>>> rows) async {
+    try {
+      return await rows;
+    } on PostgrestException catch (e) {
+      if (!isMissingTableError(e)) rethrow;
+      return const [];
     }
   }
 

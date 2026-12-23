@@ -23,6 +23,7 @@ HomeSession _s(int id,
       ),
       moves: 5,
       minutes: 10,
+      equipment: const [],
     );
 
 List<int?> _ids(HomeLineup l) =>

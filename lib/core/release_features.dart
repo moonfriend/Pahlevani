@@ -6,8 +6,8 @@ abstract final class ReleaseFeatures {
   /// The Progress tab (shamseh, calendar, counted moves).
   static const progressTab = false;
 
-  /// Lighter/Harder on the learning card (the move's variations). Hidden
-  /// until the variations' content is ready; the card shows the session's
+  /// The old text variations on the learning card. Families replace them
+  /// (versions that are movements of their own); the card shows the session's
   /// reps instead.
   static const moveVariations = false;
 
@@ -24,9 +24,9 @@ abstract final class ReleaseFeatures {
   /// Let the database hand out the id before switching this on.
   static const trainerAssignment = false;
 
-  /// Progression ladders and Learn items (migrations 0055/0056). On: only
-  /// people who are assigned a session with a ladder ever meet it (admin
-  /// saves those sessions as personal, the database enforces it). Off, the
+  /// Progression ladders and Learn items (migrations 0055-0057). On: only
+  /// people who see a session with a ladder meet it (admin sets who sees a
+  /// session, the database enforces it). Off, the
   /// sessions that use them are hidden.
   static const progression = true;
 }

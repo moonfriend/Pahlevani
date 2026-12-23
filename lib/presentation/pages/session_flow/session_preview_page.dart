@@ -1,3 +1,4 @@
+import '../../../domain/usecases/training_session/session_equipment.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -277,11 +278,13 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
           onTap: () => _openMove(moves[i], i),
         ),
     ];
+    final equipment = sessionEquipment(moves.map((m) => m.item),
+        {for (final m in moves) m.movement.id: m.movement});
     final startButtons = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.session.needsMeel) const _MeelGuide(),
+        if (equipment.isNotEmpty) _EquipmentLine(equipment),
         if (_downloadLevel case final level?)
           BlocBuilder<SessionDownloadLevelCubit, SessionDownloadLevel>(
             bloc: level,
@@ -475,9 +478,21 @@ class _DownloadMoreLine extends StatelessWidget {
   }
 }
 
-/// "This session needs meel." with a link to the meel guide.
-class _MeelGuide extends StatelessWidget {
-  const _MeelGuide();
+/// "This session needs meel and sang.", with a link to the meel guide when
+/// meel is among it (the only guide there is).
+class _EquipmentLine extends StatelessWidget {
+  const _EquipmentLine(this.equipment);
+
+  final List<String> equipment;
+
+  /// The name admin gives it (migration 0059).
+  bool get _needsMeel => equipment.any((e) => e.toLowerCase() == 'meel');
+
+  String get _names {
+    final names = [for (final e in equipment) e.toLowerCase()];
+    if (names.length == 1) return names.single;
+    return '${names.take(names.length - 1).join(', ')} and ${names.last}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -487,14 +502,15 @@ class _MeelGuide extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 4,
       children: [
-        Text('This session needs meel.',
+        Text('This session needs $_names.',
             style: KashiTextStyles.ui
                 .copyWith(fontSize: 12.5, color: colors.textMuted)),
-        TextButton(
-          onPressed: () => openExternalLink(
-              context, ExternalLink.meelGuide, AppLinks.meelGuide),
-          child: const Text('How to get your meel'),
-        ),
+        if (_needsMeel)
+          TextButton(
+            onPressed: () => openExternalLink(
+                context, ExternalLink.meelGuide, AppLinks.meelGuide),
+            child: const Text('How to get your meel'),
+          ),
       ],
     );
   }

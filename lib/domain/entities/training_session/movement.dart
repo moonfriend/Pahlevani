@@ -1,3 +1,4 @@
+import 'package:equatable/equatable.dart';
 import 'package:pahlevani/domain/entities/training_session/move_variation.dart';
 
 class MovementMedia {
@@ -16,6 +17,23 @@ class MovementMedia {
 
   bool get hasAsset =>
       (type == 'video' || type == 'photo') && src != null && src!.isNotEmpty;
+}
+
+/// Where a movement stands among the easier and harder versions of one move.
+class FamilyPlace extends Equatable {
+  const FamilyPlace(
+      {required this.id, required this.position, required this.isMain});
+
+  final int id;
+
+  /// Lower is easier.
+  final int position;
+
+  /// The version that stands for the family.
+  final bool isMain;
+
+  @override
+  List<Object?> get props => [id, position, isMain];
 }
 
 class Movement {
@@ -55,6 +73,12 @@ class Movement {
   /// Lighter → harder variants, lightest first. Empty when none.
   final List<MoveVariation> variations;
 
+  /// What doing this move needs, by name. Empty when nothing.
+  final List<String> equipment;
+
+  /// Null for a move without easier or harder versions.
+  final FamilyPlace? family;
+
   const Movement({
     required this.id,
     required this.name,
@@ -70,6 +94,8 @@ class Movement {
     this.cues = const [],
     this.steps = const [],
     this.variations = const [],
+    this.equipment = const [],
+    this.family,
   });
 
   /// Whether there is anything to learn this move from: a video (the

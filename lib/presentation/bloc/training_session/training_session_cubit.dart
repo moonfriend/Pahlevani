@@ -4,6 +4,7 @@ import 'package:bloc/bloc.dart';
 import 'package:pahlevani/core/utils/app_logger.dart';
 import 'package:equatable/equatable.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
+import 'package:pahlevani/domain/usecases/training_session/session_equipment.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
 import 'package:pahlevani/domain/entities/progression/ladder_progress.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
@@ -194,6 +195,9 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
       sessionItemCounts: itemCounts,
       sessionDurations: durations,
       sessionItems: _currentTSSnapshot.itemsBySessionId,
+      sessionEquipment: _currentTSSnapshot.itemsBySessionId.map((id, items) =>
+          MapEntry(
+              id, sessionEquipment(items, _currentTSSnapshot.movementsById))),
     );
   }
 
@@ -202,9 +206,11 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
   DownloadStatus downloadStatusOf(int sessionId) =>
       _currentDownloadStatus[sessionId] ?? DownloadStatus.notDownloaded;
 
-  /// The Library's moves: every loaded move once, sorted by name.
+  /// The Library's cards, and the versions behind those that are a family.
   List<Movement> get libraryMoves =>
       catalogue.libraryMoves(_currentTSSnapshot.movementsById.values);
+  Map<int, List<Movement>> get libraryVersions =>
+      catalogue.libraryVersions(_currentTSSnapshot.movementsById.values);
 
   /// Estimated play seconds of one session move with the athlete's
   /// Morshed, or null when unknown (exercise missing, or no recording).

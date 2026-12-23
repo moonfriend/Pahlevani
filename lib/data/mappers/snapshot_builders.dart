@@ -2,6 +2,7 @@ import 'package:pahlevani/data/dtos/movement_info_row.dart';
 import 'package:pahlevani/data/dtos/movement_row.dart';
 import 'package:pahlevani/data/dtos/training_item_row.dart';
 import 'package:pahlevani/data/dtos/training_session_row.dart';
+import 'package:pahlevani/data/mappers/movement_groups.dart';
 import 'package:pahlevani/data/mappers/row_to_domain.dart';
 import 'package:pahlevani/domain/entities/progression/progression.dart';
 import 'package:pahlevani/domain/entities/training_session/movement.dart';
@@ -52,10 +53,15 @@ DomainSnapshot buildDomainSnapshot({
   required List<TrainingItemRow> itemRows,
   required List<MovementRow> movementRows,
   List<MovementInfoRow> movementInfoRows = const [],
+  List<Map<String, dynamic>> equipmentRows = const [],
+  List<Map<String, dynamic>> familyRows = const [],
 }) {
   final sessionsById = {for (final s in sessionRows.map(mapSession)) s.id: s};
 
   final movementInfoById = {for (final m in movementInfoRows) m.movementId: m};
+
+  final equipment = equipmentByMovement(equipmentRows);
+  final families = familyPlaceByMovement(familyRows);
 
   final grouped = <int, List<TrainingItem>>{};
   for (final row in itemRows) {
@@ -68,7 +74,12 @@ DomainSnapshot buildDomainSnapshot({
 
   final movementsById = {
     for (final m in movementRows)
-      m.id: mapMovement(m, info: movementInfoById[m.id])
+      m.id: mapMovement(
+        m,
+        info: movementInfoById[m.id],
+        equipment: equipment[m.id] ?? const [],
+        family: families[m.id],
+      )
   };
 
   return DomainSnapshot(

@@ -30,7 +30,12 @@ import '../../widgets/usage/tap_probe_ids.dart';
 import '../../widgets/kashi/rahavi_menu_button.dart';
 
 /// A session as the Today card shows it.
-typedef HomeSession = ({TrainingSession session, int moves, int? minutes});
+typedef HomeSession = ({
+  TrainingSession session,
+  int moves,
+  int? minutes,
+  List<String> equipment,
+});
 
 /// The sessions Home can offer, from the session list's state. Keeps the
 /// last known sessions while refreshing or after an error.
@@ -52,6 +57,7 @@ List<HomeSession> homeSessionsFrom(TrainingSessionState state) {
           final int seconds => (seconds / 60).round(),
           null => null,
         },
+        equipment: model.sessionEquipment[s.id] ?? const [],
       ),
   ];
 }
@@ -501,7 +507,10 @@ class _TodayPage extends StatelessWidget {
     final meta = [
       if (minutes != null) '$minutes min',
       '${session.moves} moves',
-      if (!session.session.needsMeel) 'No equipment',
+      if (session.equipment.isEmpty)
+        'No equipment'
+      else
+        'Needs ${session.equipment.join(', ').toLowerCase()}',
     ].join(' · ');
     return GestureDetector(
       onTap: onOpen,

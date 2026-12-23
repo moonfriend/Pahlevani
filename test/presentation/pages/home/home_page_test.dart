@@ -23,20 +23,24 @@ import '../../../fakes/fake_training_history_repository.dart';
 final _today = DateTime(2026, 9, 30, 9); // a Wednesday
 
 TrainingSession _session(int id, String title,
-        {int? slot, bool needsMeel = false, bool isPublic = true}) =>
+        {int? slot, bool isPublic = true}) =>
     TrainingSession(
         id: id,
         title: title,
         description: '',
         difficulty: 3,
         homePosition: slot,
-        needsMeel: needsMeel,
         isPublic: isPublic,
         ownerTrainerId: isPublic ? null : 'trainer-1');
 
 List<HomeSession> _sessions(int n) => [
       for (var i = 1; i <= n; i++)
-        (session: _session(i, 'Session $i'), moves: 6 + i, minutes: 60 + i),
+        (
+          session: _session(i, 'Session $i'),
+          moves: 6 + i,
+          minutes: 60 + i,
+          equipment: const <String>[]
+        ),
     ];
 
 SessionCompletionRecord _done(DateTime at, Map<String, int> reps) =>
@@ -151,19 +155,27 @@ void main() {
         (
           session: _session(1, 'Morning Ritual', slot: 3),
           moves: 6,
-          minutes: 20
+          minutes: 20,
+          equipment: const <String>[]
         ),
         (
           session: _session(2, 'Full Pahlevani', slot: 1),
           moves: 29,
-          minutes: 70
+          minutes: 70,
+          equipment: const <String>[]
         ),
         (
           session: _session(3, 'Sheno Explosion', slot: 2),
           moves: 7,
-          minutes: 15
+          minutes: 15,
+          equipment: const <String>[]
         ),
-        (session: _session(4, 'Not on Home'), moves: 3, minutes: 9),
+        (
+          session: _session(4, 'Not on Home'),
+          moves: 3,
+          minutes: 9,
+          equipment: const <String>[]
+        ),
       ]);
       final main = find.byKey(const ValueKey('home-today'));
       final small = find.byKey(const ValueKey('home-small-sessions'));
@@ -184,11 +196,17 @@ void main() {
               consentAccepted: true,
               termsVersion: currentTermsVersion),
           sessions: [
-            (session: _session(1, 'Full', slot: 1), moves: 9, minutes: 60),
+            (
+              session: _session(1, 'Full', slot: 1),
+              moves: 9,
+              minutes: 60,
+              equipment: const <String>[]
+            ),
             (
               session: _session(9, 'For Sara', isPublic: false),
               moves: 5,
-              minutes: 20
+              minutes: 20,
+              equipment: const <String>[]
             ),
           ]);
       expect(find.text('FROM YOUR TRAINER'), findsOneWidget);
@@ -197,19 +215,29 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets(
-        'a session that needs meel is tagged; the others say no equipment',
+    testWidgets('a session says what it needs; the others say no equipment',
         (tester) async {
       await _pump(tester, sessions: [
-        (session: _session(1, 'Full', slot: 1), moves: 9, minutes: 60),
         (
-          session: _session(2, 'Morning Ritual', slot: 2, needsMeel: true),
-          moves: 6,
-          minutes: 20
+          session: _session(1, 'Full', slot: 1),
+          moves: 9,
+          minutes: 60,
+          equipment: const <String>[]
         ),
-        (session: _session(3, 'Sheno', slot: 3), moves: 7, minutes: 15),
+        (
+          session: _session(2, 'Morning Ritual', slot: 2),
+          moves: 6,
+          minutes: 20,
+          equipment: const ['Meel', 'Sang']
+        ),
+        (
+          session: _session(3, 'Sheno', slot: 3),
+          moves: 7,
+          minutes: 15,
+          equipment: const <String>[]
+        ),
       ]);
-      expect(find.text('NEEDS MEEL'), findsOneWidget);
+      expect(find.text('NEEDS MEEL, SANG'), findsOneWidget);
       expect(find.text('NO EQUIPMENT'), findsOneWidget,
           reason: 'the small Sheno card');
       expect(find.text('60 min · 9 moves · No equipment'), findsOneWidget,

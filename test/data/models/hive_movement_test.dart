@@ -49,6 +49,25 @@ void main() {
     expect(ex.variations, withContent.variations);
   });
 
+  test('equipment and family survive the offline cache', () async {
+    const place = FamilyPlace(id: 3, position: 2, isMain: true);
+    final box = await Hive.openBox<HiveMovement>('exercises');
+    await box.put(
+        1,
+        HiveMovement.fromDomain(const Movement(
+            id: 1, name: 'Meel Giri', equipment: ['Meel'], family: place)));
+    await box.close();
+
+    final reopened = await Hive.openBox<HiveMovement>('exercises');
+    final movement = reopened.get(1)!.toDomain();
+    expect(movement.equipment, ['Meel']);
+    expect(movement.family, place);
+
+    final before = HiveMovement(id: 1, name: 'Shena').toDomain();
+    expect(before.equipment, isEmpty);
+    expect(before.family, isNull);
+  });
+
   test('a cached record from before the content fields reads as empty', () {
     final ex = HiveMovement(id: 1, name: 'Shena').toDomain();
     expect(ex.cues, isEmpty);

@@ -25,7 +25,7 @@ void main() {
     await tmpDir.delete(recursive: true);
   });
 
-  test('the Home slot and the meel flag survive the offline cache', () async {
+  test('the Home slot survives the offline cache', () async {
     final box = await Hive.openBox<HiveTrainingSession>('sessions');
     await box.put(
         1,
@@ -34,13 +34,11 @@ void main() {
             title: 'Full',
             description: '',
             difficulty: 3,
-            homePosition: 1,
-            needsMeel: true)));
+            homePosition: 1)));
     await box.close();
 
     final reopened = await Hive.openBox<HiveTrainingSession>('sessions');
     final session = reopened.get(1)!.toDomain();
     expect(session.homePosition, 1);
-    expect(session.needsMeel, isTrue);
   });
 }

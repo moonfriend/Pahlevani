@@ -28,14 +28,13 @@ class HiveTrainingSessionAdapter extends TypeAdapter<HiveTrainingSession> {
       deprecatedAssignedToUserId: fields[8] as String?,
       ownerTrainerId: fields[9] as String?,
       homePosition: fields[10] as int?,
-      needsMeel: fields[11] == null ? false : fields[11] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, HiveTrainingSession obj) {
     writer
-      ..writeByte(12)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -57,9 +56,7 @@ class HiveTrainingSessionAdapter extends TypeAdapter<HiveTrainingSession> {
       ..writeByte(9)
       ..write(obj.ownerTrainerId)
       ..writeByte(10)
-      ..write(obj.homePosition)
-      ..writeByte(11)
-      ..write(obj.needsMeel);
+      ..write(obj.homePosition);
   }
 
   @override
@@ -99,13 +96,17 @@ class HiveMovementAdapter extends TypeAdapter<HiveMovement> {
       cues: (fields[19] as List?)?.cast<String>(),
       steps: (fields[20] as List?)?.cast<String>(),
       variationsJson: fields[21] as String?,
+      equipment: (fields[22] as List?)?.cast<String>(),
+      familyId: fields[23] as int?,
+      familyPosition: fields[24] as int?,
+      isFamilyMain: fields[25] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, HiveMovement obj) {
     writer
-      ..writeByte(15)
+      ..writeByte(19)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -135,7 +136,15 @@ class HiveMovementAdapter extends TypeAdapter<HiveMovement> {
       ..writeByte(20)
       ..write(obj.steps)
       ..writeByte(21)
-      ..write(obj.variationsJson);
+      ..write(obj.variationsJson)
+      ..writeByte(22)
+      ..write(obj.equipment)
+      ..writeByte(23)
+      ..write(obj.familyId)
+      ..writeByte(24)
+      ..write(obj.familyPosition)
+      ..writeByte(25)
+      ..write(obj.isFamilyMain);
   }
 
   @override

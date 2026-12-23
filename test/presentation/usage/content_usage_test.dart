@@ -30,6 +30,7 @@ HomeSession _session(int id, String title, {int? slot}) => (
           homePosition: slot),
       moves: 5,
       minutes: 12,
+      equipment: const [],
     );
 
 final _sessions = [

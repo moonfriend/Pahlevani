@@ -22,9 +22,6 @@ class TrainingSession {
   /// 3 = the small cards; null = not on Home.
   final int? homePosition;
 
-  /// The session uses meel; Home tags it for people without meel yet.
-  final bool needsMeel;
-
   TrainingSession({
     required this.id,
     required this.title,
@@ -36,7 +33,6 @@ class TrainingSession {
     this.isPublic = true,
     this.ownerTrainerId,
     this.homePosition,
-    this.needsMeel = false,
   });
 
   TrainingSession copyWith({
@@ -50,7 +46,6 @@ class TrainingSession {
     bool? isPublic,
     String? ownerTrainerId,
     int? homePosition,
-    bool? needsMeel,
   }) {
     return TrainingSession(
       id: id ?? this.id,
@@ -63,7 +58,6 @@ class TrainingSession {
       isPublic: isPublic ?? this.isPublic,
       ownerTrainerId: ownerTrainerId ?? this.ownerTrainerId,
       homePosition: homePosition ?? this.homePosition,
-      needsMeel: needsMeel ?? this.needsMeel,
     );
   }
 }

@@ -8,7 +8,13 @@ import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 
 /// Maps a movement row, with its learning content when it has any.
-Movement mapMovement(MovementRow r, {MovementInfoRow? info}) => Movement(
+Movement mapMovement(
+  MovementRow r, {
+  MovementInfoRow? info,
+  List<String> equipment = const [],
+  FamilyPlace? family,
+}) =>
+    Movement(
       id: r.id,
       name: r.name,
       titleFa: r.titleFa,
@@ -18,6 +24,8 @@ Movement mapMovement(MovementRow r, {MovementInfoRow? info}) => Movement(
       steps: info?.steps ?? const [],
       variations: info?.variations ?? const [],
       movementTypeId: r.typeId,
+      equipment: equipment,
+      family: family,
       media: MovementMedia(
         type: r.mediaType,
         src: r.mediaSrc,
@@ -36,7 +44,6 @@ TrainingSession mapSession(TrainingSessionRow r) => TrainingSession(
       isPublic: r.isPublic ?? true,
       ownerTrainerId: r.ownerTrainerId,
       homePosition: r.homePosition,
-      needsMeel: r.needsMeel ?? false,
     );
 
 /// Your schema only exposes `reps_to_do`. If you later add time-based items,
