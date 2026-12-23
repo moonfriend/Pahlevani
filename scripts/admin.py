@@ -1268,7 +1268,7 @@ def tab_movements():
     if catalogue:
         place = {m: f"{f.name} {i}/{len(f.movement_ids)}" + (" ⭐" if m == f.main_movement_id else "")
                  for f in catalogue.families for i, m in enumerate(f.movement_ids, start=1)}
-        df = df.assign(family=df["id"].map(place),
+        df = df.assign(family=df["id"].map(lambda m: place.get(m, "")),
                        equipment=df["id"].map(lambda m: ", ".join(catalogue.needs.get(m, ()))))
     show = [c for c in ["id", "name", "title_fa", "family", "equipment", "media_type"] if c in df.columns]
     event = st.dataframe(
@@ -1325,7 +1325,7 @@ def tab_movements():
         st.warning(
             f"⚠️ Delete {len(ids_to_delete)} movement(s) ({names})? This "
             "cannot be undone, and will fail for any movement still "
-            "used by a session, ladder or workout, or the main move of a family."
+            "used by a session, ladder or workout, or the main move of a family with other versions."
         )
         confirm_delete = st.checkbox(
             f"I understand this permanently deletes {len(ids_to_delete)} movement(s)",
