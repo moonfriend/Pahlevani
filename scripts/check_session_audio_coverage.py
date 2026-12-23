@@ -37,8 +37,7 @@ def run_coverage_check(db) -> dict:
     this is safe to call from both the CLI entry point below and the admin
     UI's Utility tab, against whichever environment `db` points at."""
     sessions = {s["id"]: s for s in db.table("training_session").select("id,title").execute().data}
-    items = db.table("training_session_item").select("training_session_id,exercise_id,position").execute().data
-    exercises = {e["id"]: e for e in db.table("exercise").select("id,movement_id").execute().data}
+    items = db.table("training_session_item").select("training_session_id,movement_id,position").execute().data
     movements = {m["id"]: m for m in db.table("movement").select("id,name,type_id").execute().data}
 
     curated_type_ids = {
@@ -48,12 +47,8 @@ def run_coverage_check(db) -> dict:
 
     broken = []
     for item in items:
-        ex = exercises.get(item["exercise_id"])
-        if ex is None:
-            continue  # dangling reference — a different problem, not audio coverage
-
-        mov = movements.get(ex.get("movement_id"))
-        type_id = mov.get("type_id") if mov else None
+        mov = movements[item["movement_id"]]
+        type_id = mov.get("type_id")
         has_curated_track = type_id is not None and type_id in curated_type_ids
 
         if not has_curated_track:
@@ -61,15 +56,14 @@ def run_coverage_check(db) -> dict:
                 "session_id": item["training_session_id"],
                 "session_title": sessions.get(item["training_session_id"], {}).get("title", "?"),
                 "position": item["position"],
-                "exercise_id": item["exercise_id"],
-                "movement_name": mov.get("name") if mov else "(no movement)",
+                "movement_id": item["movement_id"],
+                "movement_name": mov["name"],
                 "reason": "no movement_type curated with any recording",
             })
 
     return {
         "sessions_checked": len(sessions),
         "items_checked": len(items),
-        "exercises_checked": len(exercises),
         "movements_checked": len(movements),
         "curated_type_count": len(curated_type_ids),
         "broken": sorted(broken, key=lambda b: (b["session_id"], b["position"])),
@@ -93,7 +87,7 @@ def print_report(report: dict) -> int:
         title = rows[0]["session_title"]
         print(f"Session {session_id} — {title}")
         for row in rows:
-            print(f"    position {row['position']}: exercise {row['exercise_id']} "
+            print(f"    position {row['position']}: movement {row['movement_id']} "
                   f"({row['movement_name']}) — {row['reason']}")
         print()
     return 1

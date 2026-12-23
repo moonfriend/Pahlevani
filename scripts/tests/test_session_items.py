@@ -2,17 +2,17 @@ import unittest
 
 from progression_admin import Ladder, Level
 from session_items import (
-    exercise_labels,
     insert_items,
     missing_ladder_sets,
     move_item,
-    new_exercise,
+    movement_labels,
     new_learn,
+    new_movement,
     remove_item,
 )
 
 LADDER = Ladder(id=7, name="First push-up", goal="g", levels=(
-    Level(exercise_id=1, standards=((30, 30), (50, 50, 50))), Level(exercise_id=2, standards=((10,),))))
+    Level(movement_id=1, standards=((30, 30), (50, 50, 50))), Level(movement_id=2, standards=((10,),))))
 
 
 def _items(*uids: str) -> list[dict]:
@@ -24,26 +24,25 @@ def _uids(items: list[dict]) -> str:
 
 
 class Labels(unittest.TestCase):
-    def test_farsi_name_is_searchable_and_doubles_are_told_apart(self) -> None:
-        labels = exercise_labels([
-            {"id": 3, "movement_id": 1, "name": "Shena", "title_fa": "شنا"},
-            {"id": 59, "movement_id": 2, "name": "Mile Aram", "title_fa": None},
-            {"id": 60, "movement_id": 2, "name": "Mile Aram", "title_fa": float("nan")},
-            {"id": 9, "movement_id": None, "name": "Orphan", "title_fa": None}])
-        self.assertEqual(labels, {59: "Mile Aram (exercise 59)", 60: "Mile Aram (exercise 60)", 3: "Shena · شنا"})
-        self.assertEqual(list(labels), [59, 60, 3])  # by name
+    def test_farsi_name_is_searchable_and_same_names_are_told_apart(self) -> None:
+        labels = movement_labels([
+            {"id": 3, "name": "Shena", "title_fa": "شنا"},
+            {"id": 59, "name": "Mile Aram", "title_fa": None},
+            {"id": 80, "name": "Mile Aram", "title_fa": float("nan")}])
+        self.assertEqual(labels, {59: "Mile Aram (id 59)", 80: "Mile Aram (id 80)", 3: "Shena · شنا"})
+        self.assertEqual(list(labels), [59, 80, 3])  # by name
 
 
 class NewItems(unittest.TestCase):
     def test_each_kind_says_what_it_is(self) -> None:
-        exercise, learn = new_exercise(5, 20), new_learn(5)
-        self.assertEqual((exercise["kind"], exercise["reps_to_do"], exercise["is_tracked"]), ("exercise", 20, False))
+        plain, learn = new_movement(5, 20), new_learn(5)
+        self.assertEqual((plain["kind"], plain["reps_to_do"], plain["is_tracked"]), ("exercise", 20, False))
         self.assertEqual((learn["kind"], learn["progression_id"]), ("learn", None))
-        self.assertNotEqual(exercise["uid"], learn["uid"])
+        self.assertNotEqual(plain["uid"], learn["uid"])
 
     def test_a_ladder_adds_all_its_sets_at_once(self) -> None:
         sets = missing_ladder_sets(LADDER, [])
-        self.assertEqual([(s["progression_id"], s["exercise_id"], s["reps_to_do"]) for s in sets], [(7, 1, 30)] * 3)
+        self.assertEqual([(s["progression_id"], s["movement_id"], s["reps_to_do"]) for s in sets], [(7, 1, 30)] * 3)
         self.assertEqual(len({s["uid"] for s in sets}), 3)
 
     def test_and_only_those_the_session_lacks(self) -> None:

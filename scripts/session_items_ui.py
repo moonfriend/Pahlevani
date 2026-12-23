@@ -17,8 +17,8 @@ from session_items import (
     insert_items,
     missing_ladder_sets,
     move_item,
-    new_exercise,
     new_learn,
+    new_movement,
     remove_item,
 )
 
@@ -29,11 +29,11 @@ _ADD_ROUND = "sb_add_round"  # counts additions: a new number gives empty fields
 class Catalog:
     """What can be put into a session."""
 
-    exercises: Mapping[int, str]        # id → label
+    movements: Mapping[int, str]        # id → label
     names: Mapping[int, str]            # id → name
     default_reps: Callable[[int], int]  # the recording's reps
-    learnable: frozenset[int]           # exercises with a learning video
-    ladders: Mapping[int, Ladder] | None  # None: migration 0055 is missing
+    learnable: frozenset[int]           # movements with a learning video
+    ladders: Mapping[int, Ladder]
 
 
 # ── The list ──────────────────────────────────────────────────────────────────
@@ -75,8 +75,8 @@ def _change(items_key: str, change: Callable[..., list[Item]], *args: object) ->
 def _row_texts(items: list[Item], catalog: Catalog) -> list[str]:
     texts = []
     for item, set_number in zip(items, set_numbers(items), strict=True):
-        name = catalog.names.get(item["exercise_id"], f"exercise {item['exercise_id']}")
-        ladder = (catalog.ladders or {}).get(item.get("progression_id") or 0)
+        name = catalog.names.get(item["movement_id"], f"movement {item['movement_id']}")
+        ladder = catalog.ladders.get(item.get("progression_id") or 0)
         if item.get("kind") == KIND_LEARN:
             texts.append(f"🎓 Learn: {name}")
         elif set_number:
@@ -93,9 +93,8 @@ def render_add_form(items_key: str, catalog: Catalog) -> None:
     # New keys after each addition empty the fields; the kind stays chosen.
     key = str(st.session_state.setdefault(_ADD_ROUND, 0))
     with st.container(border=True):
-        kinds = _KINDS if catalog.ladders is not None else _KINDS[:1]
-        label = st.radio("**Add to session**", [k.label for k in kinds], horizontal=True, key="sb_add_kind")
-        kind = next(k for k in kinds if k.label == label)
+        label = st.radio("**Add to session**", [k.label for k in _KINDS], horizontal=True, key="sb_add_kind")
+        kind = next(k for k in _KINDS if k.label == label)
         st.caption(kind.hint)
         new = kind.fields(catalog, items, f"{kind.label}_{key}")
         c_place, c_add = st.columns([5, 1], vertical_alignment="bottom")
@@ -107,8 +106,6 @@ def render_add_form(items_key: str, catalog: Catalog) -> None:
             st.session_state[items_key] = insert_items(items, new, after)
             st.session_state[_ADD_ROUND] += 1
             st.rerun()
-    if catalog.ladders is None:
-        st.caption("Learn videos and ladders need migration 0055 on this database.")
 
 
 def _place_field(column: st.delta_generator.DeltaGenerator, items: list[Item], catalog: Catalog,
@@ -123,28 +120,28 @@ def _place_field(column: st.delta_generator.DeltaGenerator, items: list[Item], c
                             key=f"sb_add_place_{key}_{len(items)}")
 
 
-def _exercise_fields(catalog: Catalog, _items: list[Item], key: str) -> list[Item]:
+def _movement_fields(catalog: Catalog, _items: list[Item], key: str) -> list[Item]:
     c_choice, c_reps = st.columns([5, 1])
-    chosen = c_choice.selectbox("Exercise", list(catalog.exercises), index=None,
-                                format_func=lambda e: catalog.exercises[e],
+    chosen = c_choice.selectbox("Movement", list(catalog.movements), index=None,
+                                format_func=lambda m: catalog.movements[m],
                                 placeholder="Search by name…", key=f"sb_add_choice_{key}")
     if chosen is None:
         c_reps.number_input("Reps", value=None, disabled=True, key=f"sb_add_reps_{key}")
         return []
     reps = c_reps.number_input("Reps", 1, 999, catalog.default_reps(chosen), key=f"sb_add_reps_{key}_{chosen}")
-    return [new_exercise(chosen, reps)]
+    return [new_movement(chosen, reps)]
 
 
 def _learn_fields(catalog: Catalog, _items: list[Item], key: str) -> list[Item]:
-    options = [e for e in catalog.exercises if e in catalog.learnable]
+    options = [m for m in catalog.movements if m in catalog.learnable]
     chosen = st.selectbox("Move with a learning video", options, index=None,
-                          format_func=lambda e: catalog.exercises[e],
+                          format_func=lambda m: catalog.movements[m],
                           placeholder="Search by name…", key=f"sb_add_choice_{key}")
     return [] if chosen is None else [new_learn(chosen)]
 
 
 def _ladder_fields(catalog: Catalog, items: list[Item], key: str) -> list[Item]:
-    ladders = catalog.ladders or {}
+    ladders = catalog.ladders
     if not ladders:
         st.info("There are no ladders yet. Make one in the Ladders tab.")
         return []
@@ -166,7 +163,7 @@ class _Kind:
 
 
 _KINDS = (
-    _Kind("Exercise", "A move with a fixed number of reps.", _exercise_fields),
+    _Kind("Movement", "A move with a fixed number of reps.", _movement_fields),
     _Kind("Learn video", "Plays the learning video in the player until the student has learnt the move.",
           _learn_fields),
     _Kind("Ladder", "Sets that adapt to the student. All its sets are added at once: move other items in "

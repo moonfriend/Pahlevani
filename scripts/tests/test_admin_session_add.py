@@ -16,21 +16,21 @@ def _script() -> None:
     from unittest.mock import patch
 
     import pandas as pd
-    import streamlit as st
 
     sys.path.insert(0, str(Path.cwd() / "scripts"))
     import admin
 
     ladder = {"id": 7, "name": "First push-up", "goal": "g", "progression_level": [
-        {"id": 3, "position": 1, "exercise_id": 1, "standards": [[30, 30], [50, 50, 50]],
+        {"id": 3, "position": 1, "movement_id": 1, "standards": [[30, 30], [50, 50, 50]],
          "growth_percent": 12, "regress_below_percent": 80, "regress_below_set_percent": 70}]}
-    exercises = pd.DataFrame([
-        {"id": 1, "name": "Wall push-up", "title_fa": None, "movement_id": 1, "type_id": 1, "repetitions": 1},
-        {"id": 2, "name": "Warm-up", "title_fa": None, "movement_id": 2, "type_id": 1, "repetitions": 1}])
+    movements = pd.DataFrame([
+        {"id": 1, "name": "Wall push-up", "title_fa": None, "type_id": 1},
+        {"id": 2, "name": "Warm-up", "title_fa": None, "type_id": 1}])
     with patch.multiple(
         admin,
-        load_ladder_rows=lambda: None if st.session_state.get("no_0055") else [ladder],
-        load_exercises=lambda: exercises,
+        load_ladder_rows=lambda: [ladder],
+        points_at_movements=lambda: True,
+        load_movements=lambda: movements,
         load_movement_info=lambda: {1: {"video_url": "https://example.com/v.mp4"}},
         load_movement_audio_tracks=lambda: pd.DataFrame(
             [{"id": 1, "movement_type_id": 1, "morshed_id": 1, "repetitions_default": 12, "duration_seconds": 24}]),
@@ -76,18 +76,18 @@ class AddToSession(unittest.TestCase):
         at.radio(key="sb_add_kind").set_value("Learn video").run()
         self.assertEqual(_widget(at, "selectbox", "sb_add_choice").options, ["Wall push-up"])  # has a video
 
-    def test_exercise_reps_start_at_the_recordings(self) -> None:
+    def test_reps_start_at_the_recordings(self) -> None:
         at = _open()
-        at = _add(at, "Exercise", 2)
+        at = _add(at, "Movement", 2)
         self.assertFalse(at.exception)
         item = at.session_state["sb_items"][0]
-        self.assertEqual((item["exercise_id"], item["reps_to_do"]), (2, 12))
+        self.assertEqual((item["movement_id"], item["reps_to_do"]), (2, 12))
 
     def test_ladder_sets_come_together_and_others_go_between(self) -> None:
         at = _open()
         at = _add(at, "Ladder", 7)
         first = at.session_state["sb_items"][0]["uid"]
-        at = _add(at, "Exercise", 2, after=first)
+        at = _add(at, "Movement", 2, after=first)
         self.assertEqual([i["progression_id"] for i in at.session_state["sb_items"]], [7, None, 7, 7])
         self.assertIn("set 2", _rows(at)[2])
         at.radio(key="sb_add_kind").set_value("Ladder").run()
@@ -96,7 +96,7 @@ class AddToSession(unittest.TestCase):
 
     def test_rows_move_and_go_and_keep_their_edited_reps(self) -> None:
         at = _open()
-        at = _add(at, "Exercise", 2)
+        at = _add(at, "Movement", 2)
         at = _add(at, "Learn video", 1)
         _widget(at, "number_input", "reps_").set_value(25).run()
         uid = at.session_state["sb_items"][0]["uid"]
@@ -110,13 +110,9 @@ class AddToSession(unittest.TestCase):
 
     def test_tracking_is_set_on_the_row(self) -> None:
         at = _open()
-        at = _add(at, "Exercise", 2)
+        at = _add(at, "Movement", 2)
         _widget(at, "checkbox", "tracked_").check().run()
         self.assertTrue(at.session_state["sb_items"][0]["is_tracked"])
-
-    def test_without_the_migration_only_exercises_are_offered(self) -> None:
-        at = _open(no_0055=True)
-        self.assertEqual(at.radio(key="sb_add_kind").options, ["Exercise"])
 
 
 if __name__ == "__main__":

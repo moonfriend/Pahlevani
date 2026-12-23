@@ -34,7 +34,7 @@ import pandas as pd
 import streamlit as st
 from botocore.config import Config as BotoConfig
 from mutagen.mp3 import MP3
-from session_items import exercise_labels
+from session_items import movement_labels
 from session_items_ui import Catalog, render_add_form, render_items
 from postgrest.exceptions import APIError
 from supabase import create_client, Client
@@ -63,12 +63,11 @@ from progression_admin import (
     Ladder,
     Level,
     assignment_changes,
-    is_personal,
-    item_rows,
     ladder_problems,
     level_sessions,
     parse_standards,
     personal_problems,
+    session_items_payload,
     session_problems,
     standards_text,
 )
@@ -170,19 +169,6 @@ def get_r2_client():
 # ── Loaders ───────────────────────────────────────────────────────────────────
 
 @st.cache_data(ttl=60)
-def load_exercises() -> pd.DataFrame:
-    rows = get_client().table("exercise").select("*, movement(name, title_fa, type_id)").order("id").execute().data
-    if not rows:
-        return pd.DataFrame()
-    df = pd.DataFrame(rows)
-    if "movement" in df.columns:
-        df["name"]     = df["movement"].apply(lambda m: m.get("name")     if isinstance(m, dict) else None)
-        df["title_fa"] = df["movement"].apply(lambda m: m.get("title_fa") if isinstance(m, dict) else None)
-        df["type_id"]  = df["movement"].apply(lambda m: m.get("type_id")  if isinstance(m, dict) else None)
-        df = df.drop(columns=["movement"])
-    return df
-
-@st.cache_data(ttl=60)
 def load_sessions() -> pd.DataFrame:
     rows = (
         get_client().table("training_session")
@@ -199,16 +185,23 @@ def load_items() -> pd.DataFrame:
     return pd.DataFrame(rows) if rows else pd.DataFrame()
 
 @st.cache_data(ttl=60)
-def load_ladder_rows() -> list[dict] | None:
-    """Progression ladders with their levels; None if migration 0055 isn't
-    applied on this database."""
+def points_at_movements() -> bool:
+    """Whether migration 0057 is applied: sessions and ladders name movements."""
     try:
-        return (get_client().table("progression")
-                .select("*, progression_level(*)").order("id").execute().data)
+        get_client().table("training_session_item").select("id,movement_id").limit(1).execute()
     except APIError as exc:
-        if exc.code in ("42P01", "PGRST205"):  # table missing
-            return None
+        if exc.code == "42703":  # column missing
+            return False
         raise
+    return True
+
+_NEEDS_0057 = "This tab needs migrations 0055, 0056 and 0057 on this database."
+
+@st.cache_data(ttl=60)
+def load_ladder_rows() -> list[dict]:
+    """Progression ladders with their levels."""
+    return (get_client().table("progression")
+            .select("*, progression_level(*)").order("id").execute().data)
 
 def load_assigned_people(session_id: int) -> set[str]:
     """User ids a personal session is assigned to (migration 0014)."""
@@ -227,7 +220,7 @@ def save_assigned_people(session_id: int, people: set[str]) -> None:
          .in_("trainee_user_id", sorted(remove)).execute())
 
 def load_ladders() -> dict[int, Ladder]:
-    return {ladder.id: ladder for ladder in map(Ladder.from_row, load_ladder_rows() or [])}
+    return {ladder.id: ladder for ladder in map(Ladder.from_row, load_ladder_rows())}
 
 @st.cache_data(ttl=60)
 def load_path_nodes() -> pd.DataFrame:
@@ -398,7 +391,7 @@ def load_movement_audio_tracks() -> pd.DataFrame:
 
 
 def bust_cache():
-    load_exercises.clear()
+    points_at_movements.clear()
     load_sessions.clear()
     load_items.clear()
     load_movements.clear()
@@ -677,7 +670,7 @@ def save_rows(table: str, patches: list[dict]) -> int:
 # Tab: Movements
 #
 # Everything about one physical movement, in one place: its own fields
-# (name/title_fa/gloss), its video (was the standalone "Video Upload" tab),
+# (name/title_fa), its video (was the standalone "Video Upload" tab),
 # its photo/media (was most of "Movement Media" — its thumbnail-grid overview
 # was dropped, nothing read it for editing purposes), and its info-page
 # content (the rest of "Movement Media"). Audio/recording fields live on
@@ -695,13 +688,11 @@ def _render_movement_details_form(movement_id: int, mov_row: pd.Series) -> None:
     with st.form(f"movement_edit_form_{movement_id}"):
         name = st.text_input("Name", value=mov_row.get("name") or "")
         title_fa = st.text_input("Farsi title", value=mov_row.get("title_fa") or "")
-        gloss = st.text_area("Gloss", value=mov_row.get("gloss") or "", height=80)
         if st.form_submit_button("💾 Save details"):
             get_client().table("movement").update({
                 # Never write a blank name — movement.name is required.
                 "name": name.strip() or mov_row.get("name"),
                 "title_fa": title_fa.strip() or None,
-                "gloss": gloss.strip() or None,
             }).eq("id", movement_id).execute()
             st.success("Saved.")
             bust_cache()
@@ -1207,14 +1198,13 @@ def tab_movements():
         st.warning("No movements found.")
         return
 
-    show = [c for c in ["id", "name", "title_fa", "gloss", "media_type"] if c in df.columns]
+    show = [c for c in ["id", "name", "title_fa", "media_type"] if c in df.columns]
     event = st.dataframe(
         df[show],
         column_config={
             "id":         st.column_config.NumberColumn("ID", width=55),
             "name":       st.column_config.TextColumn("Name", width=190),
             "title_fa":   st.column_config.TextColumn("Farsi title", width=190),
-            "gloss":      st.column_config.TextColumn("Gloss", width=220),
             "media_type": st.column_config.TextColumn("Media", width=90),
         },
         use_container_width=True, hide_index=True,
@@ -1257,7 +1247,7 @@ def tab_movements():
         st.warning(
             f"⚠️ Delete {len(ids_to_delete)} movement(s) ({names})? This "
             "cannot be undone, and will fail for any movement still "
-            "referenced by an exercise (remove those first)."
+            "used by a session, ladder or workout."
         )
         confirm_delete = st.checkbox(
             f"I understand this permanently deletes {len(ids_to_delete)} movement(s)",
@@ -1275,8 +1265,7 @@ def tab_movements():
                     errors.append(f"id {mid}: {e}")
             if errors:
                 st.error(
-                    "Some deletions failed (likely still referenced by "
-                    "exercises):\n" + "\n".join(errors)
+                    "Some deletions failed (likely still in use):\n" + "\n".join(errors)
                 )
             else:
                 st.success(f"Deleted {len(ids_to_delete)} movement(s).")
@@ -1306,15 +1295,15 @@ def _sb_reset():
     st.session_state["sb_diff"]    = 2
     st.session_state["sb_home"]    = None
     st.session_state["sb_meel"]    = False
-    _clear_rep_keys()
+    _clear_session_widgets()
     st.session_state[_SB_ITEMS] = []
     st.session_state[_SB_META]  = {"title": "", "title_fa": "", "description": "", "difficulty": 2,
                                    "home_position": None, "needs_meel": False}
     st.session_state[_SB_SID]   = None
 
-def _clear_rep_keys():
+def _clear_session_widgets():
     for key in list(st.session_state.keys()):
-        if key.startswith("reps_"):
+        if key.startswith(("reps_", "tracked_", "sb_who_", "sb_people_")):
             del st.session_state[key]
 
 def tab_sessions():
@@ -1323,6 +1312,9 @@ def tab_sessions():
 
     if st.button("↺ Reload", key="rel_sessions"):
         bust_cache()
+    if not points_at_movements():
+        st.info(_NEEDS_0057)
+        return
 
     sessions = load_sessions()
 
@@ -1351,9 +1343,9 @@ def tab_sessions():
 
     st.divider()
 
-    exercises = load_exercises()
-    if exercises.empty:
-        st.warning("No exercises in the database yet.")
+    movements = load_movements()
+    if movements.empty:
+        st.warning("No movements in the database yet.")
         return
 
     # ── Mode selector ─────────────────────────────────────────────────────────
@@ -1368,7 +1360,7 @@ def tab_sessions():
         sid = opts[chosen]
 
         if st.session_state.get(_SB_SID) != sid:
-            _clear_rep_keys()
+            _clear_session_widgets()
             s_row = sessions[sessions["id"] == sid].iloc[0]
             items_df = load_items()
             session_items = items_df[items_df["training_session_id"] == sid].sort_values("position")
@@ -1395,15 +1387,16 @@ def tab_sessions():
             }
             st.session_state[_SB_ITEMS] = [
                 {
-                    "exercise_id": int(r["exercise_id"]),
+                    "id": int(r["id"]),
+                    "movement_id": int(r["movement_id"]),
                     "reps_to_do": int(r["reps_to_do"]),
                     "is_tracked": _as_bool(r.get("is_tracked")),
                     "kind": r.get("kind") or KIND_EXERCISE,
                     "progression_id": (int(r["progression_id"])
                                        if pd.notna(r.get("progression_id")) else None),
-                    "uid": str(i),
+                    "uid": str(r["id"]),
                 }
-                for i, (_, r) in enumerate(session_items.iterrows())
+                for _, r in session_items.iterrows()
             ]
             st.session_state[_SB_SID] = sid
     else:
@@ -1452,30 +1445,25 @@ def tab_sessions():
     # (browser-side widget state is keyed by widget key, not session state).
     _kns = st.session_state.get(_SB_SID) or "new"
 
-    ex_by_id: dict[int, pd.Series] = {
-        int(r["id"]): r for _, r in exercises.iterrows()
-    }
-    exercise_names = {eid: str(r["name"]) for eid, r in ex_by_id.items()}
+    movement_names = {int(r["id"]): str(r["name"]) for _, r in movements.iterrows()}
+    type_ids = {int(r["id"]): r.get("type_id") for _, r in movements.iterrows()}
     recording_for_type = default_recording_lookup()
 
-    def recording_of(ex: pd.Series | None) -> dict | None:
-        return recording_for_type(ex.get("type_id")) if ex is not None else None
+    def recording_of(movement_id: int) -> dict | None:
+        return recording_for_type(type_ids.get(movement_id))
 
     movement_info = load_movement_info()
 
-    def has_learning_video(exercise_id: int) -> bool:
-        ex = ex_by_id.get(exercise_id)
-        if ex is None or pd.isna(ex.get("movement_id")):
-            return False
-        return bool(movement_info.get(int(ex["movement_id"]), {}).get("video_url"))
+    def has_learning_video(movement_id: int) -> bool:
+        return bool(movement_info.get(movement_id, {}).get("video_url"))
 
     ladders = load_ladders()
     catalog = Catalog(
-        exercises=exercise_labels(exercises.to_dict("records")),
-        names=exercise_names,
-        default_reps=lambda eid: recording_reps_of(recording_of(ex_by_id[eid])) or 1,
-        learnable=frozenset(filter(has_learning_video, exercise_names)),
-        ladders=ladders if load_ladder_rows() is not None else None,
+        movements=movement_labels(movements.to_dict("records")),
+        names=movement_names,
+        default_reps=lambda m: recording_reps_of(recording_of(m)) or 1,
+        learnable=frozenset(filter(has_learning_video, movement_names)),
+        ladders=ladders,
     )
     st.session_state.setdefault(_SB_ITEMS, [])
     render_items(_SB_ITEMS, str(_kns), catalog)
@@ -1489,7 +1477,7 @@ def tab_sessions():
         for item in items:
             if item.get("kind") == KIND_LEARN:
                 continue
-            recording = recording_of(ex_by_id.get(item["exercise_id"]))
+            recording = recording_of(item["movement_id"])
             dur     = recording.get("duration_seconds") if recording else None
             def_rep = recording_reps_of(recording)
             if pd.notna(dur) and dur and def_rep:
@@ -1500,31 +1488,36 @@ def tab_sessions():
         st.metric("Estimated session length", label)
 
     # ── Who sees it ───────────────────────────────────────────────────────────
+    st.subheader("Who sees it")
     edited_sid = st.session_state.get(_SB_SID)
-    was_public = True
-    if edited_sid and "is_public" in sessions.columns:
-        was_public = _as_bool(sessions.set_index("id").at[edited_sid, "is_public"])
-    personal = is_personal(items, was_public=was_public)
+    was_public = edited_sid is None or _as_bool(sessions.set_index("id").at[edited_sid, "is_public"])
+    everybody, chosen_people = "Everybody", "Only these people"
+    who = st.radio("Who sees it", [everybody, chosen_people], index=0 if was_public else 1,
+                   horizontal=True, label_visibility="collapsed", key=f"sb_who_{_kns}")
+    personal = who == chosen_people
+    assigned = load_assigned_people(edited_sid) if edited_sid else set()
     people: set[str] = set()
     if personal:
-        st.subheader("Who sees it")
         profiles = {p["id"]: p for p in load_profiles()}
-        assigned = load_assigned_people(edited_sid) if edited_sid else set()
         people = set(st.multiselect(
-            "Only these people", list(profiles), default=sorted(assigned & profiles.keys()),
+            "People", list(profiles), default=sorted(assigned & profiles.keys()),
             format_func=lambda i: profiles[i].get("email") or i, key=f"sb_people_{_kns}",
-            help="A session with a ladder is personal. It becomes the main card on their Home."))
+            help="It becomes the main card on their Home."))
         if not people:
             st.info("Nobody is chosen yet, so nobody sees this session.")
+    elif assigned:
+        # Not removed: an assignment holds the trainee's own note.
+        st.caption(f"It also stays the main Home card of {len(assigned)} chosen person(s). "
+                   "To change that, choose “Only these people” first and remove them there.")
 
     # ── Save ──────────────────────────────────────────────────────────────────
     st.divider()
     problems = session_problems(items, ladders, has_learning_video,
-                                lambda e: exercise_names.get(e, f"exercise {e}"))
+                                lambda m: movement_names.get(m, f"movement {m}"))
     problems += personal_problems(personal=personal, home_position=home_position)
     can_save = bool(title.strip()) and len(items) > 0 and not problems
     if not title.strip() or not items:
-        st.caption("⚠️ Add a title and at least one exercise to save.")
+        st.caption("⚠️ Add a title and at least one item to save.")
     for problem in problems:
         st.warning(problem)
 
@@ -1538,7 +1531,7 @@ def tab_sessions():
                 "difficulty":  difficulty,
                 "home_position": home_position,
                 "needs_meel":  needs_meel,
-                **({"is_public": False} if personal else {}),
+                "is_public":   not personal,
             }
 
             sid = st.session_state.get(_SB_SID)
@@ -1553,8 +1546,6 @@ def tab_sessions():
             if mode == "Edit existing session" and sid:
                 # Update session metadata
                 db.table("training_session").update(meta_payload).eq("id", sid).execute()
-                # Replace all items
-                db.table("training_session_item").delete().eq("training_session_id", sid).execute()
             else:
                 # id column has no sequence — compute next id manually.
                 max_row = db.table("training_session").select("id").order("id", desc=True).limit(1).execute()
@@ -1562,8 +1553,7 @@ def tab_sessions():
                 result = db.table("training_session").insert({**meta_payload, "id": next_id}).execute()
                 sid = result.data[0]["id"]
 
-            # Insert items
-            db.table("training_session_item").insert(item_rows(sid, items)).execute()
+            db.rpc("save_session_items", {"session": sid, "items": session_items_payload(items)}).execute()
             if personal:
                 save_assigned_people(sid, people)
 
@@ -1611,12 +1601,12 @@ def _ladder_form_load(ladder: Ladder | None) -> None:
         {"uid": uuid.uuid4().hex[:8], "level": level} for level in (ladder.levels if ladder else ())]
 
 
-def _level_form(number: int, uid: str, level: Level, exercise_names: dict[int, str]) -> Level | None:
+def _level_form(number: int, uid: str, level: Level, movement_names: dict[int, str]) -> Level | None:
     """One level's fields. None while its standards can't be read."""
-    ids = list(exercise_names)
-    exercise_id = st.selectbox(
-        "Exercise", ids, format_func=lambda e: f"{exercise_names[e]} (exercise {e})",
-        index=ids.index(level.exercise_id) if level.exercise_id in ids else 0, key=f"lad_ex_{uid}")
+    ids = list(movement_names)
+    movement_id = st.selectbox(
+        "Movement", ids, format_func=lambda m: movement_names[m],
+        index=ids.index(level.movement_id) if level.movement_id in ids else 0, key=f"lad_mv_{uid}")
     text = st.text_input("Standards", value=standards_text(level.standards), key=f"lad_std_{uid}",
                          placeholder="30-30, 50-50, 50-50-50",
                          help="Reps per set, joined with -. Separate the standards with commas.")
@@ -1631,7 +1621,7 @@ def _level_form(number: int, uid: str, level: Level, exercise_names: dict[int, s
     except ValueError as exc:
         st.error(f"Level {number}: {exc}")
         return None
-    return Level(id=level.id, exercise_id=exercise_id, standards=standards, growth_percent=growth,
+    return Level(id=level.id, movement_id=movement_id, standards=standards, growth_percent=growth,
                  regress_below_percent=below, regress_below_set_percent=below_set)
 
 
@@ -1640,16 +1630,16 @@ def tab_ladders():
     st.caption("A ladder leads to a goal, level by level. The app works out each person's reps from it.")
     if st.button("↺ Reload", key="rel_ladders"):
         bust_cache()
-    if load_ladder_rows() is None:
-        st.info("Ladders need migration 0055 on this database.")
+    if not points_at_movements():
+        st.info(_NEEDS_0057)
         return
     ladders = load_ladders()
-    exercises = load_exercises()
-    if exercises.empty:
-        st.warning("No exercises in the database yet.")
+    movements = load_movements()
+    if movements.empty:
+        st.warning("No movements in the database yet.")
         return
-    exercise_names = {int(r["id"]): str(r["name"]) for _, r in exercises.sort_values("name").iterrows()}
-    type_ids = {int(r["id"]): r.get("type_id") for _, r in exercises.iterrows()}
+    movement_names = movement_labels(movements.to_dict("records"))
+    type_ids = {int(r["id"]): r.get("type_id") for _, r in movements.iterrows()}
     recording_for_type = default_recording_lookup()
 
     # Applied before the selectbox exists: after a save or delete.
@@ -1676,7 +1666,7 @@ def tab_ladders():
             c_title.markdown(f"**Level {i + 1}**")
             up = c_up.button("↑", key=f"lad_up_{entry['uid']}", disabled=i == 0)
             remove = c_rm.button("✕", key=f"lad_rm_{entry['uid']}")
-            level = _level_form(i + 1, entry["uid"], entry["level"], exercise_names)
+            level = _level_form(i + 1, entry["uid"], entry["level"], movement_names)
             if level is None:
                 readable = False
             else:
@@ -1693,7 +1683,7 @@ def tab_ladders():
             st.rerun()
     if st.button("＋ Add level", key="lad_add"):
         entries.append({"uid": uuid.uuid4().hex[:8],
-                        "level": Level(exercise_id=next(iter(exercise_names)), standards=())})
+                        "level": Level(movement_id=next(iter(movement_names)), standards=())})
         st.rerun()
 
     # Sessions already using this ladder must keep enough sets.
@@ -1705,8 +1695,8 @@ def tab_ladders():
         sets_by_session = {str(titles.get(sid, sid)): int(n) for sid, n in used.items()}
 
     ladder = Ladder(id=chosen, name=name, goal=goal, levels=tuple(levels))
-    problems = ladder_problems(ladder, lambda e: recording_for_type(type_ids.get(e)) is not None,
-                               lambda e: exercise_names.get(e, f"exercise {e}"), sets_by_session)
+    problems = ladder_problems(ladder, lambda m: recording_for_type(type_ids.get(m)) is not None,
+                               lambda m: movement_names.get(m, f"movement {m}"), sets_by_session)
     for problem in problems:
         st.warning(problem)
     if st.button("💾 Save ladder", type="primary", key="lad_save", disabled=not readable or bool(problems)):
@@ -2271,7 +2261,11 @@ def tab_inspector():
     st.header("Session Inspector")
     st.caption("Read-only view — check rep prescriptions and track durations for any session.")
 
-    exercises = load_exercises().set_index("id")
+    if not points_at_movements():
+        st.info(_NEEDS_0057)
+        return
+    movements = load_movements().set_index("id")
+    recording_for_type = default_recording_lookup()
     sessions  = load_sessions()
     items     = load_items()
 
@@ -2286,7 +2280,7 @@ def tab_inspector():
     s_items = items[items["training_session_id"] == sid].sort_values("position")
 
     c1, c2, c3 = st.columns(3)
-    c1.metric("Exercises", len(s_items))
+    c1.metric("Items", len(s_items))
     c2.metric("Difficulty", s_row.get("difficulty", "—"))
     c3.metric("Farsi title", s_row.get("title_fa") or "—")
 
@@ -2296,12 +2290,12 @@ def tab_inspector():
 
     rows, total = [], 0
     for _, item in s_items.iterrows():
-        eid = item["exercise_id"]
-        ex  = exercises.loc[eid] if eid in exercises.index else None
-        name    = ex["name"] if ex is not None else f"ex {eid}"
-        fa      = ex.get("title_fa") or "—" if ex is not None else "—"
-        dur     = ex.get("duration_seconds") if ex is not None else None
-        def_rep = int(ex["repetitions"]) if ex is not None and pd.notna(ex.get("repetitions")) else 1
+        movement  = movements.loc[item["movement_id"]]
+        name      = movement["name"]
+        fa        = movement.get("title_fa") or "—"
+        recording = recording_for_type(movement.get("type_id")) or {}
+        dur       = recording.get("duration_seconds")
+        def_rep   = recording_reps_of(recording or None) or 1
         reps    = int(item["reps_to_do"])
         if dur and def_rep:
             t = round(float(dur) / def_rep * reps)
@@ -2311,7 +2305,7 @@ def tab_inspector():
             dur_str = "—"
         rows.append({
             "#": int(item["position"]),
-            "Exercise": name, "فارسی": fa,
+            "Movement": name, "فارسی": fa,
             "Default": def_rep, "Prescribed": reps,
             "Custom": "🟠" if reps != def_rep else "🟢",
             "Track time": dur_str,
@@ -3171,7 +3165,7 @@ def tab_utility():
     )
     with st.expander("What exactly is checked"):
         st.markdown(
-            "For every `training_session_item`, this looks up its exercise's "
+            "For every `training_session_item`, this takes its "
             "movement and asks: does that movement have a curated "
             "`movement_type` (`movement.type_id` set), **and** does that type "
             "have at least one `movement_audio_track` recorded for it?\n\n"
@@ -3197,12 +3191,11 @@ def tab_utility():
     st.divider()
     st.markdown("### Report")
 
-    m1, m2, m3, m4, m5 = st.columns(5)
+    m1, m2, m3, m4 = st.columns(4)
     m1.metric("Sessions", report["sessions_checked"])
     m2.metric("Items checked", report["items_checked"])
-    m3.metric("Exercises", report["exercises_checked"])
-    m4.metric("Movements", report["movements_checked"])
-    m5.metric("Curated types w/ audio", report["curated_type_count"])
+    m3.metric("Movements", report["movements_checked"])
+    m4.metric("Curated types w/ audio", report["curated_type_count"])
 
     broken = report["broken"]
     if not broken:
@@ -3214,7 +3207,7 @@ def tab_utility():
 
     st.error(f"❌ {len(broken)} session item(s) would resolve to NO audio for any Morshed.")
     broken_df = pd.DataFrame(broken)[
-        ["session_id", "session_title", "position", "exercise_id", "movement_name", "reason"]
+        ["session_id", "session_title", "position", "movement_id", "movement_name", "reason"]
     ]
     st.dataframe(
         broken_df,
@@ -3222,7 +3215,7 @@ def tab_utility():
             "session_id":     st.column_config.NumberColumn("Session ID", width=90),
             "session_title":  st.column_config.TextColumn("Session", width=180),
             "position":       st.column_config.NumberColumn("Position", width=80),
-            "exercise_id":    st.column_config.NumberColumn("Exercise ID", width=95),
+            "movement_id":    st.column_config.NumberColumn("Movement ID", width=95),
             "movement_name":  st.column_config.TextColumn("Movement", width=180),
             "reason":         st.column_config.TextColumn("Why", width=260),
         },

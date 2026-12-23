@@ -62,13 +62,13 @@ The Linux integration journeys for this list (list renders, overflow menus,
 delete, sign-in from the header menu) were removed from `integration_test/app_test.dart`
 in the same change. Get them back from git history when the list returns.
 
-## On, but only for some people
+## On, for whoever sees the session
 
-- **Progression ladders** (`ReleaseFeatures.progression = true`; migrations 0055 +
-  0056): ladder sets, Learn items, confirming reps, progress to a goal. A session
-  with a ladder is always personal: admin saves it with `is_public = false` and
-  the trainer picks its people in the session builder (`session_assignments`,
-  migration 0014). Everybody else's app never receives it. The broken in-app
+- **Progression ladders** (`ReleaseFeatures.progression = true`; migrations 0055,
+  0056, 0057): ladder sets, Learn items, confirming reps, progress to a goal. Like any
+  session, one with a ladder is for everybody or only for chosen people; the
+  trainer sets it in the session builder ("Who sees it": `is_public`, and
+  `session_assignments` from migration 0014). The broken in-app
   `trainerAssignment` switch isn't needed for this. **Review the privacy text
   before production.** See `docs/decisions/progression_ladder.md`.
 

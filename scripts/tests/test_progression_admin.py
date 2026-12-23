@@ -6,12 +6,11 @@ from progression_admin import (
     Ladder,
     Level,
     assignment_changes,
-    is_personal,
-    item_rows,
     ladder_problems,
     level_sessions,
     parse_standards,
     personal_problems,
+    session_items_payload,
     session_problems,
     set_numbers,
     standards_text,
@@ -19,7 +18,7 @@ from progression_admin import (
 
 CASES = json.loads(
     (Path(__file__).resolve().parents[2] / "test/fixtures/ladder_cases.json").read_text())
-WALL = Level(exercise_id=1, standards=((30, 30), (50, 50), (50, 50, 50)))
+WALL = Level(movement_id=1, standards=((30, 30), (50, 50), (50, 50, 50)))
 LADDER = Ladder(id=7, name="First push-up", goal="full push-up", levels=(WALL,))
 
 
@@ -66,9 +65,9 @@ class LadderChecks(unittest.TestCase):
         self.assertEqual([lv.id for lv in Ladder.from_row(row).levels], [9, 3])
 
 
-PLAIN = {"exercise_id": 5, "reps_to_do": 2, "is_tracked": True}
-SET = {"exercise_id": 1, "reps_to_do": 30, "progression_id": 7}
-LEARN = {"exercise_id": 1, "reps_to_do": 1, "kind": "learn"}
+PLAIN = {"movement_id": 5, "reps_to_do": 2, "is_tracked": True}
+SET = {"movement_id": 1, "reps_to_do": 30, "progression_id": 7}
+LEARN = {"movement_id": 1, "reps_to_do": 1, "kind": "learn"}
 
 
 class SessionItems(unittest.TestCase):
@@ -84,26 +83,13 @@ class SessionItems(unittest.TestCase):
         self.assertEqual(len(self.check([LEARN], video=False)), 1)
         self.assertEqual(len(self.check([{**SET, "progression_id": 8}])), 1)
 
-    def test_plain_sessions_save_without_the_new_columns(self) -> None:
-        self.assertEqual(item_rows(4, [PLAIN]), [{
-            "training_session_id": 4, "exercise_id": 5, "position": 0,
-            "reps_to_do": 2, "is_tracked": True}])
-
-    def test_rows_of_a_ladder_session_all_have_the_same_keys(self) -> None:
-        rows = item_rows(4, [PLAIN, LEARN, SET])
-        self.assertEqual(len({frozenset(r) for r in rows}), 1)
-        self.assertEqual([(r["kind"], r["progression_id"]) for r in rows],
-                         [("exercise", None), ("learn", None), ("exercise", 7)])
+    def test_saved_items_keep_their_id_and_new_ones_have_none(self) -> None:
+        payload = session_items_payload([SET, {**PLAIN, "id": 12}, LEARN])
+        self.assertEqual([(i["id"], i["kind"], i["progression_id"]) for i in payload],
+                         [(None, "exercise", 7), (12, "exercise", None), (None, "learn", None)])
 
 
 class WhoSeesASession(unittest.TestCase):
-    def test_a_ladder_makes_a_session_personal(self) -> None:
-        self.assertTrue(is_personal([PLAIN, SET], was_public=True))
-        self.assertFalse(is_personal([PLAIN, LEARN], was_public=True))
-
-    def test_a_personal_session_never_becomes_public_by_itself(self) -> None:
-        self.assertTrue(is_personal([PLAIN], was_public=False))
-
     def test_a_personal_session_cannot_take_a_home_slot(self) -> None:
         # Saving would push out the session everybody else sees there.
         self.assertEqual(len(personal_problems(personal=True, home_position=1)), 1)

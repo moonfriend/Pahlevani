@@ -54,6 +54,7 @@ psql_sql <<'SQL'
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'ali@example.com');
 insert into public.activations (user_id, code, email) values ('00000000-0000-0000-0000-00000000000a', 'X', 'a');
 insert into public.exercise (id, movement_id) values (75, 1);
+insert into public.movement (id, name) values (40, 'No exercise yet');  -- the live admin can make these
 insert into public.training_session (id, title) values (50, 'Old');
 insert into public.training_session_item (training_session_id, exercise_id, position, reps_to_do)
   values (50, 2, 0, 10), (50, 75, 1, 20), (50, 1, 2, 30);
@@ -98,7 +99,7 @@ insert into public.movement (name) values ('Wall push-up');
 select pg_temp.check((select m.id > 75 and e.movement_id = m.id from public.movement m join public.exercise e using (id)
   where name = 'Wall push-up'), 'a new movement gets an exercise with its own, unused number');
 delete from public.movement where name = 'Wall push-up';
-select pg_temp.check((select count(*) = 3 from public.exercise), 'which goes when the movement goes');
+select pg_temp.check((select count(*) = 4 from public.exercise), 'which goes when the movement goes');
 select pg_temp.refused('delete from public.movement where id = 1', 'deleting a movement that is used');
 
 -- An older admin or app writes exercise_id only.

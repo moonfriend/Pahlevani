@@ -21,28 +21,24 @@ begin;
 -- never disagree (exercise 75, for one, belongs to movement 41).
 do $$
 declare
-  t text;
-  seq text;
+  seq text := pg_get_serial_sequence('public.movement', 'id');
   highest bigint;
 begin
-  select greatest((select coalesce(max(id), 0) from public.movement),
-                  (select coalesce(max(id), 0) from public.exercise)) into highest;
-  foreach t in array array['movement', 'exercise'] loop
-    seq := pg_get_serial_sequence('public.' || t, 'id');
-    if seq is null then
-      raise exception 'public.%.id has no number generator of its own', t;
-    end if;
-    execute format('select setval(%L, greatest(%s, (select last_value from %s)))', seq, highest + 1, seq);
-  end loop;
+  if seq is null then
+    raise exception 'public.movement.id has no number generator of its own';
+  end if;
   if exists (select 1 from public.exercise where movement_id is null) then
     raise exception 'An exercise has no movement: link it first';
   end if;
+  select greatest((select coalesce(max(id), 0) from public.movement),
+                  (select coalesce(max(id), 0) from public.exercise)) into highest;
+  execute format('select setval(%L, greatest(%s, (select last_value from %s)))', seq, highest + 1, seq);
 end $$;
 
 create or replace function public.movement_add_exercise() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.exercise (id, movement_id) values (new.id, new.id)
+  insert into public.exercise (id, movement_id) overriding system value values (new.id, new.id)
   on conflict (id) do nothing;
   if not exists (select 1 from public.exercise where id = new.id and movement_id = new.id) then
     raise exception 'Number % already belongs to an exercise of another movement', new.id;
@@ -54,7 +50,7 @@ drop trigger if exists movement_add_exercise on public.movement;
 create trigger movement_add_exercise after insert on public.movement
   for each row execute function public.movement_add_exercise();
 
-insert into public.exercise (id, movement_id)
+insert into public.exercise (id, movement_id) overriding system value
   select m.id, m.id from public.movement m
   where not exists (select 1 from public.exercise e where e.id = m.id);
 

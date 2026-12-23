@@ -22,7 +22,7 @@ def _script() -> None:
     sys.path.insert(0, str(Path.cwd() / "scripts"))
     import admin
 
-    level = {"id": 3, "position": 1, "exercise_id": 1, "standards": [[30, 30], [50, 50, 50]],
+    level = {"id": 3, "position": 1, "movement_id": 1, "standards": [[30, 30], [50, 50, 50]],
              "growth_percent": 12, "regress_below_percent": 80, "regress_below_set_percent": 70}
     saved = st.session_state.setdefault("saved", [])
 
@@ -58,11 +58,10 @@ def _script() -> None:
     fakes = SimpleNamespace()
     fakes.get_client = lambda: _Client()
     fakes.bust_cache = lambda: None
-    fakes.load_ladder_rows = lambda: None if st.session_state.get("no_0055") else [
+    fakes.load_ladder_rows = lambda: [
         {"id": 7, "name": "First push-up", "goal": "full push-up", "progression_level": [level]}]
-    fakes.load_exercises = lambda: pd.DataFrame(
-        [{"id": 1, "name": "Wall push-up", "movement_id": 1, "type_id": 1, "repetitions": 1}])
-    fakes.load_movements = lambda: pd.DataFrame([{"id": 1, "name": "Wall push-up"}])
+    fakes.points_at_movements = lambda: not st.session_state.get("no_0057")
+    fakes.load_movements = lambda: pd.DataFrame([{"id": 1, "name": "Wall push-up", "type_id": 1}])
     fakes.load_movement_info = lambda: {1: {"video_url": "https://example.com/v.mp4"}}
     fakes.load_movement_audio_tracks = lambda: pd.DataFrame(
         [{"id": 1, "movement_type_id": 1, "morshed_id": 1, "repetitions_default": 1, "duration_seconds": 2}])
@@ -70,9 +69,10 @@ def _script() -> None:
     fakes.load_profiles = lambda: [
         {"id": "sheyda", "username": "sheyda", "email": "s@example.com"},
         {"id": "omid", "username": "omid", "email": "o@example.com"}]
-    fakes.load_sessions = lambda: pd.DataFrame([{"id": 4, "title": "Sheyda", "title_fa": None, "difficulty": 1}])
+    fakes.load_sessions = lambda: pd.DataFrame([{"id": 4, "title": "Sheyda", "title_fa": None, "difficulty": 1,
+         "is_public": st.session_state.get("public", False)}])
     fakes.load_items = lambda: pd.DataFrame([
-        {"training_session_id": 4, "position": p, "exercise_id": 1, "reps_to_do": 30,
+        {"id": 90 + p, "training_session_id": 4, "position": p, "movement_id": 1, "reps_to_do": 30,
          "is_tracked": False, "kind": "learn" if p == 0 else "exercise",
          "progression_id": None if p == 0 else 7} for p in range(4)])
     # Put back afterwards: other test files use the same admin module.
@@ -119,36 +119,57 @@ class LaddersTab(unittest.TestCase):
         self.assertTrue(at.button(key="lad_save").disabled)
 
     def test_says_so_when_the_migration_is_missing(self) -> None:
-        at = _open("ladders", no_0055=True)
+        at = _open("ladders", no_0057=True)
         self.assertFalse(at.exception)
-        self.assertIn("0055", at.info[0].value)
+        self.assertIn("0057", at.info[0].value)
+
+
+def _edit(**state: object) -> AppTest:
+    at = _open("sessions", **state)
+    at.radio(key="sb_mode_radio").set_value("Edit existing session").run()
+    at.selectbox(key="sb_sess_select").set_value("Sheyda  (id 4)").run()
+    assert not at.exception, at.exception
+    return at
+
+
+def _save(at: AppTest) -> list:
+    at.button(key="sb_save").click().run()
+    assert not at.exception, at.exception
+    return at.session_state["saved"]
+
+
+def _is_public(saved: list) -> bool:
+    return next(row for name, row in saved if name == "training_session")["is_public"]
 
 
 class SessionBuilder(unittest.TestCase):
-    def test_editing_a_session_keeps_its_learn_and_ladder_items(self) -> None:
-        at = _open("sessions")
-        at.radio(key="sb_mode_radio").set_value("Edit existing session").run()
-        at.selectbox(key="sb_sess_select").set_value("Sheyda  (id 4)").run()
-        self.assertFalse(at.exception)
-        at.button(key="sb_save").click().run()
-        self.assertFalse(at.exception)
-        rows = next(rows for name, rows in at.session_state["saved"] if name == "training_session_item")
-        self.assertEqual([(r["kind"], r["progression_id"]) for r in rows],
-                         [("learn", None)] + [("exercise", 7)] * 3)
+    def test_moving_an_item_keeps_every_item_and_its_id(self) -> None:
+        at = _edit()
+        at.button(key="down_90").click().run()
+        saved = next(params for name, params in _save(at) if name == "save_session_items")
+        self.assertEqual(saved["session"], 4)
+        self.assertEqual([(i["id"], i["kind"], i["progression_id"]) for i in saved["items"]],
+                         [(91, "exercise", 7), (90, "learn", None), (92, "exercise", 7), (93, "exercise", 7)])
 
-    def test_a_ladder_session_is_saved_for_the_chosen_people_only(self) -> None:
-        at = _open("sessions")
-        at.radio(key="sb_mode_radio").set_value("Edit existing session").run()
-        at.selectbox(key="sb_sess_select").set_value("Sheyda  (id 4)").run()
+    def test_a_ladder_session_can_be_for_everybody(self) -> None:
+        self.assertTrue(_is_public(_save(_edit(public=True))))
+
+    def test_a_personal_session_stays_personal_and_its_people_can_change(self) -> None:
+        at = _edit()
         people = at.multiselect(key="sb_people_4")
         self.assertEqual(people.value, ["sheyda"])
         people.set_value(["omid"]).run()
-        at.button(key="sb_save").click().run()
-        self.assertFalse(at.exception)
-        saved = at.session_state["saved"]
-        self.assertFalse(next(row for name, row in saved if name == "training_session")["is_public"])
+        saved = _save(at)
+        self.assertFalse(_is_public(saved))
         self.assertIn(("session_assignments", [{"session_id": 4, "trainee_user_id": "omid"}]), saved)
         self.assertIn(("session_assignments:delete", ["sheyda"]), saved)
+
+    def test_opening_a_personal_session_to_everybody_keeps_its_assignments(self) -> None:
+        at = _edit()
+        at.radio(key="sb_who_4").set_value("Everybody").run()
+        saved = _save(at)
+        self.assertTrue(_is_public(saved))
+        self.assertFalse([name for name, _ in saved if name.startswith("session_assignments")])
 
 
 if __name__ == "__main__":

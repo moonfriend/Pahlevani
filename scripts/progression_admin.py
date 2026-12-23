@@ -24,9 +24,9 @@ KIND_LEARN = "learn"
 
 @dataclass(frozen=True)
 class Level:
-    """One exercise of a ladder (`progression_level`)."""
+    """One movement of a ladder (`progression_level`)."""
 
-    exercise_id: int
+    movement_id: int
     standards: tuple[Sets, ...]
     growth_percent: int = 12
     regress_below_percent: int = 80
@@ -37,7 +37,7 @@ class Level:
     def from_row(cls, row: Mapping[str, Any]) -> Level:
         return cls(
             id=int(row["id"]),
-            exercise_id=int(row["exercise_id"]),
+            movement_id=int(row["movement_id"]),
             standards=tuple(tuple(int(r) for r in s) for s in row["standards"]),
             growth_percent=int(row["growth_percent"]),
             regress_below_percent=int(row["regress_below_percent"]),
@@ -47,7 +47,7 @@ class Level:
     def to_payload(self) -> dict[str, Any]:
         return {
             "id": self.id,
-            "exercise_id": self.exercise_id,
+            "movement_id": self.movement_id,
             "standards": [list(s) for s in self.standards],
             "growth_percent": self.growth_percent,
             "regress_below_percent": self.regress_below_percent,
@@ -133,7 +133,7 @@ def _spread(total: int, shape: Sets) -> Sets:
 def ladder_problems(
     ladder: Ladder,
     has_recording: Callable[[int], bool],
-    exercise_name: Callable[[int], str],
+    movement_name: Callable[[int], str],
     sets_by_session: Mapping[str, int],
 ) -> list[str]:
     """Why [ladder] can't be saved yet; empty when it can.
@@ -155,8 +155,8 @@ def ladder_problems(
         totals = [sum(s) for s in level.standards]
         if any(b <= a for a, b in pairwise(totals)):
             problems.append(f"Level {number}: each standard needs more reps in total than the one before.")
-        if not has_recording(level.exercise_id):
-            problems.append(f"Level {number}: “{exercise_name(level.exercise_id)}” has no recording, "
+        if not has_recording(level.movement_id):
+            problems.append(f"Level {number}: “{movement_name(level.movement_id)}” has no recording, "
                             "so the player would stop there.")
     for title, sets in sets_by_session.items():
         if sets < ladder.most_sets:
@@ -169,13 +169,13 @@ def session_problems(
     items: Sequence[Mapping[str, Any]],
     ladders: Mapping[int, Ladder],
     has_video: Callable[[int], bool],
-    exercise_name: Callable[[int], str],
+    movement_name: Callable[[int], str],
 ) -> list[str]:
     """Why a session's Learn and ladder items can't be saved yet."""
     problems = []
     for item in items:
-        if item.get("kind") == KIND_LEARN and not has_video(item["exercise_id"]):
-            problems.append(f"“{exercise_name(item['exercise_id'])}” has no learning video for a Learn item.")
+        if item.get("kind") == KIND_LEARN and not has_video(item["movement_id"]):
+            problems.append(f"“{movement_name(item['movement_id'])}” has no learning video for a Learn item.")
     sets = Counter(i["progression_id"] for i in items if i.get("progression_id"))
     for ladder_id, count in sets.items():
         ladder = ladders.get(ladder_id)
@@ -185,15 +185,6 @@ def session_problems(
             problems.append(f"“{ladder.name}” goes up to {ladder.most_sets} sets, but this session has {count}. "
                             "Sets that aren't needed yet are hidden in the app.")
     return problems
-
-
-def is_personal(items: Sequence[Mapping[str, Any]], *, was_public: bool) -> bool:
-    """Whether only assigned people may see a session: always with a ladder.
-
-    A session that is already personal stays so without its ladder: removing
-    a set must not suddenly show it to everybody.
-    """
-    return not was_public or any(i.get("progression_id") for i in items)
 
 
 def personal_problems(*, personal: bool, home_position: int | None) -> list[str]:
@@ -223,24 +214,20 @@ def set_numbers(items: Sequence[Mapping[str, Any]]) -> list[int | None]:
     return numbers
 
 
-def item_rows(session_id: int, items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Rows for `training_session_item`.
+def session_items_payload(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The `items` argument of `save_session_items`, in the session's order.
 
-    `kind` and `progression_id` are only sent when the session uses them, so
-    ordinary sessions still save on a database without migration 0055. Then
-    they are on every row: a bulk insert needs the same keys everywhere.
+    Items that were already saved carry their id, so they stay the same item
+    when they move.
     """
-    uses_ladders = any(
-        i.get("progression_id") or i.get("kind", KIND_EXERCISE) != KIND_EXERCISE for i in items)
     return [
         {
-            "training_session_id": session_id,
-            "exercise_id": item["exercise_id"],
-            "position": position,
+            "id": item.get("id"),
+            "movement_id": item["movement_id"],
             "reps_to_do": item["reps_to_do"],
             "is_tracked": bool(item.get("is_tracked")),
-            **({"kind": item.get("kind", KIND_EXERCISE),
-                "progression_id": item.get("progression_id")} if uses_ladders else {}),
+            "kind": item.get("kind", KIND_EXERCISE),
+            "progression_id": item.get("progression_id"),
         }
-        for position, item in enumerate(items)
+        for item in items
     ]
