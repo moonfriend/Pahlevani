@@ -58,6 +58,7 @@ def _script() -> None:
     fakes = SimpleNamespace()
     fakes.get_client = lambda: _Client()
     fakes.bust_cache = lambda: None
+    fakes.load_family_rows = lambda: None
     fakes.load_ladder_rows = lambda: [
         {"id": 7, "name": "First push-up", "goal": "full push-up", "progression_level": [level]}]
     fakes.points_at_movements = lambda: not st.session_state.get("no_0057")

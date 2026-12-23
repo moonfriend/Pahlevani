@@ -225,7 +225,7 @@ lib/
                      (SessionPlayerCubit, MoveProgressCubit) + pages/player/ — see "Data flow (playing a session)"
 
 test/                mirrors lib/; shared fakes in test/fakes/ (no credentials needed)
-supabase/migrations/ numbered SQL — next free number is 0059 (0057/0058 = movements instead of exercises, docs/decisions/movement_instead_of_exercise.md; 0054 is taken by `feat/path-7khan`; 0055/0056 = progression ladder, docs/decisions/progression_ladder.md; 0047/0048 = Release 1 legacy read bridge + cutover, see scripts/db/rehearse_prod_migrations.sh; 0049 = terms version setting; 0050 = audio variants; 0051/0052 = usage study, docs/usage_study/; 0053 = Steady memberships); never reuse a number
+supabase/migrations/ numbered SQL — next free number is 0060 (0059 = movement families, docs/decisions/movement_families.md; 0057/0058 = movements instead of exercises, docs/decisions/movement_instead_of_exercise.md; 0054 is taken by `feat/path-7khan`; 0055/0056 = progression ladder, docs/decisions/progression_ladder.md; 0047/0048 = Release 1 legacy read bridge + cutover, see scripts/db/rehearse_prod_migrations.sh; 0049 = terms version setting; 0050 = audio variants; 0051/0052 = usage study, docs/usage_study/; 0053 = Steady memberships); never reuse a number
 scripts/             admin.py (Streamlit admin), with_admin_creds.sh, wt.sh (worktrees), one-off tools
 docs/                plans and runbooks
 ```

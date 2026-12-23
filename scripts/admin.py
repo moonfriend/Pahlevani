@@ -34,6 +34,9 @@ import pandas as pd
 import streamlit as st
 from botocore.config import Config as BotoConfig
 from mutagen.mp3 import MP3
+from learning_video import encode_learning_video, learning_video_key
+from movement_families import Family
+from movement_families_ui import render_families, show_next
 from session_items import movement_labels
 from session_items_ui import Catalog, render_add_form, render_items
 from postgrest.exceptions import APIError
@@ -202,6 +205,22 @@ def load_ladder_rows() -> list[dict]:
     """Progression ladders with their levels."""
     return (get_client().table("progression")
             .select("*, progression_level(*)").order("id").execute().data)
+
+@st.cache_data(ttl=60)
+def load_family_rows() -> list[dict] | None:
+    """Movement families with their members; None if migration 0059 isn't
+    applied on this database."""
+    try:
+        return (get_client().table("movement_family")
+                .select("*, movement_family_member!movement_family_member_family_id_fkey(*)")
+                .order("name").execute().data)
+    except APIError as exc:
+        if exc.code in ("42P01", "PGRST205"):  # table missing
+            return None
+        raise
+
+def load_families() -> dict[int, Family]:
+    return {family.id: family for family in map(Family.from_row, load_family_rows() or [])}
 
 def load_assigned_people(session_id: int) -> set[str]:
     """User ids a personal session is assigned to (migration 0014)."""
@@ -401,6 +420,8 @@ def bust_cache():
     load_movement_audio_tracks.clear()
     load_path_nodes.clear()
     load_ladder_rows.clear()
+    load_family_rows.clear()
+    load_movement_info.clear()
     load_path_node_items.clear()
     load_fitness_test_charts.clear()
     load_fitness_test_axes.clear()
@@ -700,7 +721,7 @@ def _render_movement_details_form(movement_id: int, mov_row: pd.Series) -> None:
 
 
 def _render_movement_video_section(movement_id: int, mov_row: pd.Series) -> None:
-    st.markdown("**Video**")
+    st.markdown("**Demo video** (silent, plays along with the recording)")
     st.caption(
         "Upload a raw source clip and publish it as this movement's demonstration "
         "video (stored on Cloudflare R2), scaled down to a smaller size. Defaults "
@@ -934,6 +955,39 @@ def _save_card_image(movement_id: int, mov_row: pd.Series, url: str) -> None:
             {"poster_url": url}).eq("id", int(video_id)).execute()
 
 
+def _render_learning_video_section(movement_id: int, mov_row: pd.Series) -> None:
+    """The how-to video with sound: on the learning card and as a Learn item."""
+    st.markdown("**Learning video**")
+    current = load_movement_info().get(movement_id, {}).get("video_url")
+    if current:
+        st.video(current)
+        if st.button("Remove learning video", key=f"learn_vid_rm_{movement_id}"):
+            _save_learning_video(movement_id, None)
+    uploaded = st.file_uploader("New learning video" if not current else "Replace it",
+                                type=["mp4", "mov", "mkv"], key=f"learn_vid_{movement_id}",
+                                help="The whole clip is used, with its sound, at 720p.")
+    if uploaded and st.button("⬆️ Upload & use", type="primary", key=f"learn_vid_btn_{movement_id}"):
+        with st.spinner("Converting and uploading. This can take a few minutes…"), \
+                tempfile.TemporaryDirectory() as folder:
+            source, target = Path(folder) / f"source{Path(uploaded.name).suffix}", Path(folder) / "video.mp4"
+            source.write_bytes(uploaded.getvalue())
+            try:
+                encode_learning_video(str(source), str(target))
+            except ValueError as exc:
+                st.error(str(exc))
+                return
+            key = learning_video_key(movement_id, slugify(str(mov_row["name"])), datetime.now())
+            url = upload_asset_to_r2(str(target), key, "video/mp4")
+        _save_learning_video(movement_id, url)
+
+
+def _save_learning_video(movement_id: int, url: str | None) -> None:
+    get_client().table("movement_info").upsert(
+        {"movement_id": movement_id, "video_url": url}, on_conflict="movement_id").execute()
+    bust_cache()
+    st.rerun()
+
+
 def _render_movement_card_image_section(movement_id: int, mov_row: pd.Series) -> None:
     """The still the app's learning card shows (with its "video coming soon"
     label) — for a video move, its poster. Pick a frame from the video or
@@ -1121,8 +1175,8 @@ def _render_movement_info_section(movement_id: int) -> None:
             help="Numbered how-to steps on the learning card. Leave empty to hide.",
         )
         st.caption(
-            "Variations — Lighter → Harder, lightest first. Clear a row's "
-            "name to remove it. Leave the table empty to hide the selector."
+            "Old variation notes. The app doesn't show them. Easier and harder "
+            "versions now go in the Families tab, each with its own video."
         )
         variation_rows = st.data_editor(
             pd.DataFrame(
@@ -1226,6 +1280,8 @@ def tab_movements():
         st.divider()
         _render_movement_video_section(movement_id, mov_row)
         st.divider()
+        _render_learning_video_section(movement_id, mov_row)
+        st.divider()
         _render_movement_card_image_section(movement_id, mov_row)
         st.divider()
         _render_movement_photo_section(movement_id, mov_row)
@@ -1247,7 +1303,7 @@ def tab_movements():
         st.warning(
             f"⚠️ Delete {len(ids_to_delete)} movement(s) ({names})? This "
             "cannot be undone, and will fail for any movement still "
-            "used by a session, ladder or workout."
+            "used by a session, ladder or workout, or the main move of a family."
         )
         confirm_delete = st.checkbox(
             f"I understand this permanently deletes {len(ids_to_delete)} movement(s)",
@@ -1459,7 +1515,7 @@ def tab_sessions():
 
     ladders = load_ladders()
     catalog = Catalog(
-        movements=movement_labels(movements.to_dict("records")),
+        movements=movement_labels(movements.to_dict("records"), load_families().values()),
         names=movement_names,
         default_reps=lambda m: recording_reps_of(recording_of(m)) or 1,
         learnable=frozenset(filter(has_learning_video, movement_names)),
@@ -1638,7 +1694,7 @@ def tab_ladders():
     if movements.empty:
         st.warning("No movements in the database yet.")
         return
-    movement_names = movement_labels(movements.to_dict("records"))
+    movement_names = movement_labels(movements.to_dict("records"), load_families().values())
     type_ids = {int(r["id"]): r.get("type_id") for _, r in movements.iterrows()}
     recording_for_type = default_recording_lookup()
 
@@ -1731,6 +1787,48 @@ def _ladder_error(exc: APIError) -> None:
         st.error("People have trained at this level, or a session uses this ladder, so it can't be deleted.")
     else:
         st.error(f"Couldn't save: {exc.message}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tab: Families
+# ─────────────────────────────────────────────────────────────────────────────
+
+def tab_families():
+    st.header("Families")
+    st.caption("Easier and harder versions of one move. Each version is its own movement: give it a "
+               "recording and a learning video in the Movements tab.")
+    if st.button("↺ Reload", key="rel_families"):
+        bust_cache()
+    if load_family_rows() is None:
+        st.info("Families need migration 0059 on this database.")
+        return
+    if message := st.session_state.pop("fam_message", None):
+        st.success(message)
+    movements = load_movements()
+    names = {} if movements.empty else movement_labels(movements.to_dict("records"))
+    videos = frozenset(m for m, info in load_movement_info().items() if info.get("video_url"))
+    render_families(load_families(), names, videos, _save_family, _delete_family)
+
+
+def _save_family(payload: dict) -> None:
+    try:
+        saved = get_client().rpc("save_movement_family", {"family": payload}).execute().data
+    except APIError as exc:
+        st.error(f"Couldn't save: {exc.message}")
+        return
+    _family_done(int(saved), f"✅ Family **{payload['name']}** saved.")
+
+
+def _delete_family(family_id: int) -> None:
+    get_client().table("movement_family").delete().eq("id", family_id).execute()
+    _family_done(None, "Family deleted.")
+
+
+def _family_done(show: int | None, message: str) -> None:
+    bust_cache()
+    show_next(show)
+    st.session_state["fam_message"] = message
+    st.rerun()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3890,7 +3988,7 @@ def main():
     project_id = SUPABASE_URL.split("//")[-1].split(".")[0]
     st.caption(f"Supabase · `{project_id}`")
 
-    t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17 = st.tabs([
+    t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18 = st.tabs([
         "🤸  Movements",
         "📋  Sessions",
         "🗺️  Path",
@@ -3908,6 +4006,7 @@ def main():
         "🔓  Activation",
         "🔬  Usage study",
         "🪜  Ladders",
+        "👪  Families",
     ])
     with t1: tab_movements()
     with t2: tab_sessions()
@@ -3926,6 +4025,7 @@ def main():
     with t15: tab_activation()
     with t16: tab_usage_study()
     with t17: tab_ladders()
+    with t18: tab_families()
 
 
 if __name__ == "__main__":
