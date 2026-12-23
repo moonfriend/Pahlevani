@@ -13,6 +13,8 @@ def _script() -> None:
     # Runs inside AppTest's own script context.
     import sys
     from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import patch
 
     import pandas as pd
     import streamlit as st
@@ -34,11 +36,16 @@ def _script() -> None:
             def call(*args: object) -> _Call:
                 if op in ("insert", "update"):
                     saved.append((self.name, args[0]))
+                if op == "delete":
+                    self.deleting = True
+                if op == "in_" and getattr(self, "deleting", False):
+                    saved.append((f"{self.name}:delete", args[1]))
                 return self
             return call
 
         def execute(self):
-            return type("Resp", (), {"data": 7 if self.name == "save_progression" else [{"id": 4}]})()
+            data = {"save_progression": 7, "session_assignments": [{"trainee_user_id": "sheyda"}]}
+            return type("Resp", (), {"data": data.get(self.name, [{"id": 4}])})()
 
     class _Client:
         def table(self, name: str) -> _Call:
@@ -48,24 +55,29 @@ def _script() -> None:
             saved.append((name, params))
             return _Call(name)
 
-    admin.get_client = lambda: _Client()
-    admin.bust_cache = lambda: None
-    admin.load_ladder_rows = lambda: None if st.session_state.get("no_0055") else [
+    fakes = SimpleNamespace()
+    fakes.get_client = lambda: _Client()
+    fakes.bust_cache = lambda: None
+    fakes.load_ladder_rows = lambda: None if st.session_state.get("no_0055") else [
         {"id": 7, "name": "First push-up", "goal": "full push-up", "progression_level": [level]}]
-    admin.load_exercises = lambda: pd.DataFrame(
+    fakes.load_exercises = lambda: pd.DataFrame(
         [{"id": 1, "name": "Wall push-up", "movement_id": 1, "type_id": 1, "repetitions": 1}])
-    admin.load_movements = lambda: pd.DataFrame([{"id": 1, "name": "Wall push-up"}])
-    admin.load_movement_info = lambda: {1: {"video_url": "https://example.com/v.mp4"}}
-    admin.load_movement_audio_tracks = lambda: pd.DataFrame(
+    fakes.load_movements = lambda: pd.DataFrame([{"id": 1, "name": "Wall push-up"}])
+    fakes.load_movement_info = lambda: {1: {"video_url": "https://example.com/v.mp4"}}
+    fakes.load_movement_audio_tracks = lambda: pd.DataFrame(
         [{"id": 1, "movement_type_id": 1, "morshed_id": 1, "repetitions_default": 1, "duration_seconds": 2}])
-    admin.load_morsheds = lambda: pd.DataFrame([{"id": 1, "is_default": True}])
-    admin.load_sessions = lambda: pd.DataFrame([{"id": 4, "title": "Sheyda", "title_fa": None, "difficulty": 1}])
-    admin.load_items = lambda: pd.DataFrame([
+    fakes.load_morsheds = lambda: pd.DataFrame([{"id": 1, "is_default": True}])
+    fakes.load_profiles = lambda: [
+        {"id": "sheyda", "username": "sheyda", "email": "s@example.com"},
+        {"id": "omid", "username": "omid", "email": "o@example.com"}]
+    fakes.load_sessions = lambda: pd.DataFrame([{"id": 4, "title": "Sheyda", "title_fa": None, "difficulty": 1}])
+    fakes.load_items = lambda: pd.DataFrame([
         {"training_session_id": 4, "position": p, "exercise_id": 1, "reps_to_do": 30,
          "is_tracked": False, "kind": "learn" if p == 0 else "exercise",
          "progression_id": None if p == 0 else 7} for p in range(4)])
-    {"ladders": admin.tab_ladders, "sessions": admin.tab_sessions}[st.session_state.tab]()
-
+    # Put back afterwards: other test files use the same admin module.
+    with patch.multiple(admin, **vars(fakes)):
+        {"ladders": admin.tab_ladders, "sessions": admin.tab_sessions}[st.session_state.tab]()
 
 def _open(tab: str, **state: object) -> AppTest:
     at = AppTest.from_function(_script, default_timeout=30)
@@ -123,6 +135,20 @@ class SessionBuilder(unittest.TestCase):
         rows = next(rows for name, rows in at.session_state["saved"] if name == "training_session_item")
         self.assertEqual([(r["kind"], r["progression_id"]) for r in rows],
                          [("learn", None)] + [("exercise", 7)] * 3)
+
+    def test_a_ladder_session_is_saved_for_the_chosen_people_only(self) -> None:
+        at = _open("sessions")
+        at.radio(key="sb_mode_radio").set_value("Edit existing session").run()
+        at.selectbox(key="sb_sess_select").set_value("Sheyda  (id 4)").run()
+        people = at.multiselect(key="sb_people_4")
+        self.assertEqual(people.value, ["sheyda"])
+        people.set_value(["omid"]).run()
+        at.button(key="sb_save").click().run()
+        self.assertFalse(at.exception)
+        saved = at.session_state["saved"]
+        self.assertFalse(next(row for name, row in saved if name == "training_session")["is_public"])
+        self.assertIn(("session_assignments", [{"session_id": 4, "trainee_user_id": "omid"}]), saved)
+        self.assertIn(("session_assignments:delete", ["sheyda"]), saved)
 
 
 if __name__ == "__main__":

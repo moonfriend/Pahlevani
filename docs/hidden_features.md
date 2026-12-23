@@ -19,7 +19,6 @@ switches. Flip one to `true` to bring its feature back.
 | `moveVariations` | Lighter/Harder on the learning card; the card shows the session's reps instead | `pages/library/learning_card_page.dart` (`LearningCardPage.showVariations`) |
 | `repLogging` | The Rep log after each counted move, then the reps on Complete and in history. Counted (tracked) moves still show the rep counter without it | `SessionPlayerCubit` (`repLogging` param), `AudioPlayerPage.repLogging`, `pages/session_flow/rep_log_page.dart`. The first update replaces it with Shena/Meel totals on Complete. |
 | `trainerAssignment` | "Assign to a trainee" in a session's ⋮ menu. **Broken, fix before switching on:** it saves with a clock-based id (milliseconds) that the `int` column `training_session.id` can't hold. The database should hand out the id | `pages/training_session/training_sessions_page.dart`, `TrainingSessionRepositoryImpl.saveOwnedSession` |
-| `progression` | Sessions that adapt to the person: ladder sets, Learn items, confirming reps, progress to a goal. Off: sessions using them are hidden and nothing is synced. Switched by the build: `--dart-define=PROGRESSION=true`. Needs migrations 0055 + 0056. Review the privacy text before production | `DynamicSessionRepository`, `domain/usecases/progression/`; see `docs/decisions/progression_ladder.md` |
 
 ## Removed from the player
 
@@ -62,6 +61,16 @@ entry point for these features, so they are hidden with it:
 The Linux integration journeys for this list (list renders, overflow menus,
 delete, sign-in from the header menu) were removed from `integration_test/app_test.dart`
 in the same change. Get them back from git history when the list returns.
+
+## On, but only for some people
+
+- **Progression ladders** (`ReleaseFeatures.progression = true`; migrations 0055 +
+  0056): ladder sets, Learn items, confirming reps, progress to a goal. A session
+  with a ladder is always personal: admin saves it with `is_public = false` and
+  the trainer picks its people in the session builder (`session_assignments`,
+  migration 0014). Everybody else's app never receives it. The broken in-app
+  `trainerAssignment` switch isn't needed for this. **Review the privacy text
+  before production.** See `docs/decisions/progression_ladder.md`.
 
 ## Changed behaviour (not a switch)
 

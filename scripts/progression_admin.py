@@ -187,6 +187,30 @@ def session_problems(
     return problems
 
 
+def is_personal(items: Sequence[Mapping[str, Any]], *, was_public: bool) -> bool:
+    """Whether only assigned people may see a session: always with a ladder.
+
+    A session that is already personal stays so without its ladder: removing
+    a set must not suddenly show it to everybody.
+    """
+    return not was_public or any(i.get("progression_id") for i in items)
+
+
+def personal_problems(*, personal: bool, home_position: int | None) -> list[str]:
+    """Why a personal session can't be saved yet."""
+    if personal and home_position is not None:
+        return [("This session is only for the people you choose, so it can't take a Home slot from "
+                "everybody. Set “On the app's Home” to “Not on Home”: it becomes the main card for "
+                "its people by itself.")]
+    return []
+
+
+def assignment_changes(before: set[str], after: set[str]) -> tuple[set[str], set[str]]:
+    """User ids to (add, remove). Kept rows aren't touched: they hold the
+    trainee's own note."""
+    return after - before, before - after
+
+
 def set_numbers(items: Sequence[Mapping[str, Any]]) -> list[int | None]:
     """Each item's set number on its ladder, worked out from the order."""
     seen: Counter[int] = Counter()

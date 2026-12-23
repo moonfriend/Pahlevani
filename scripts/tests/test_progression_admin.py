@@ -5,10 +5,13 @@ from pathlib import Path
 from progression_admin import (
     Ladder,
     Level,
+    assignment_changes,
+    is_personal,
     item_rows,
     ladder_problems,
     level_sessions,
     parse_standards,
+    personal_problems,
     session_problems,
     set_numbers,
     standards_text,
@@ -91,6 +94,25 @@ class SessionItems(unittest.TestCase):
         self.assertEqual(len({frozenset(r) for r in rows}), 1)
         self.assertEqual([(r["kind"], r["progression_id"]) for r in rows],
                          [("exercise", None), ("learn", None), ("exercise", 7)])
+
+
+class WhoSeesASession(unittest.TestCase):
+    def test_a_ladder_makes_a_session_personal(self) -> None:
+        self.assertTrue(is_personal([PLAIN, SET], was_public=True))
+        self.assertFalse(is_personal([PLAIN, LEARN], was_public=True))
+
+    def test_a_personal_session_never_becomes_public_by_itself(self) -> None:
+        self.assertTrue(is_personal([PLAIN], was_public=False))
+
+    def test_a_personal_session_cannot_take_a_home_slot(self) -> None:
+        # Saving would push out the session everybody else sees there.
+        self.assertEqual(len(personal_problems(personal=True, home_position=1)), 1)
+        self.assertEqual(personal_problems(personal=True, home_position=None), [])
+        self.assertEqual(personal_problems(personal=False, home_position=1), [])
+
+    def test_only_changed_assignments_are_written(self) -> None:
+        # The kept ones hold the trainee's own note.
+        self.assertEqual(assignment_changes({"a", "b"}, {"b", "c"}), ({"c"}, {"a"}))
 
 
 if __name__ == "__main__":

@@ -299,7 +299,7 @@ Deliberately **not** on `main` yet (still in development): the **Path** progress
 (`feat/path-backbone`) and the **Fitness Test** module (`feat/fitness-test`), integrated together
 on `integrate/path-fitness`. Don't build on them from `main`-based branches.
 
-Built but switched off: the **progression ladder** (`--dart-define=PROGRESSION=true`), see
+On, but only for people who are assigned one: the **progression ladder**, see
 `docs/hidden_features.md`.
 
 Next up:

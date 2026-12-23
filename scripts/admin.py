@@ -60,10 +60,13 @@ from progression_admin import (
     KIND_LEARN,
     Ladder,
     Level,
+    assignment_changes,
+    is_personal,
     item_rows,
     ladder_problems,
     level_sessions,
     parse_standards,
+    personal_problems,
     session_problems,
     set_numbers,
     standards_text,
@@ -205,6 +208,22 @@ def load_ladder_rows() -> list[dict] | None:
         if exc.code in ("42P01", "PGRST205"):  # table missing
             return None
         raise
+
+def load_assigned_people(session_id: int) -> set[str]:
+    """User ids a personal session is assigned to (migration 0014)."""
+    rows = (get_client().table("session_assignments").select("trainee_user_id")
+            .eq("session_id", session_id).execute().data)
+    return {r["trainee_user_id"] for r in rows}
+
+def save_assigned_people(session_id: int, people: set[str]) -> None:
+    add, remove = assignment_changes(load_assigned_people(session_id), people)
+    table = get_client().table
+    if add:
+        table("session_assignments").insert(
+            [{"session_id": session_id, "trainee_user_id": user_id} for user_id in sorted(add)]).execute()
+    if remove:
+        (table("session_assignments").delete().eq("session_id", session_id)
+         .in_("trainee_user_id", sorted(remove)).execute())
 
 def load_ladders() -> dict[int, Ladder]:
     return {ladder.id: ladder for ladder in map(Ladder.from_row, load_ladder_rows() or [])}
@@ -1651,10 +1670,29 @@ def tab_sessions():
         label = f"{total // 60}m {total % 60}s" if all_known else f"~{total // 60}m (some durations unknown)"
         st.metric("Estimated session length", label)
 
+    # ── Who sees it ───────────────────────────────────────────────────────────
+    edited_sid = st.session_state.get(_SB_SID)
+    was_public = True
+    if edited_sid and "is_public" in sessions.columns:
+        was_public = _as_bool(sessions.set_index("id").at[edited_sid, "is_public"])
+    personal = is_personal(items, was_public=was_public)
+    people: set[str] = set()
+    if personal:
+        st.subheader("Who sees it")
+        profiles = {p["id"]: p for p in load_profiles()}
+        assigned = load_assigned_people(edited_sid) if edited_sid else set()
+        people = set(st.multiselect(
+            "Only these people", list(profiles), default=sorted(assigned & profiles.keys()),
+            format_func=lambda i: profiles[i].get("email") or i, key=f"sb_people_{_kns}",
+            help="A session with a ladder is personal. It becomes the main card on their Home."))
+        if not people:
+            st.info("Nobody is chosen yet, so nobody sees this session.")
+
     # ── Save ──────────────────────────────────────────────────────────────────
     st.divider()
     problems = session_problems(items, ladders, has_learning_video,
                                 lambda e: exercise_names.get(e, f"exercise {e}"))
+    problems += personal_problems(personal=personal, home_position=home_position)
     can_save = bool(title.strip()) and len(items) > 0 and not problems
     if not title.strip() or not items:
         st.caption("⚠️ Add a title and at least one exercise to save.")
@@ -1671,6 +1709,7 @@ def tab_sessions():
                 "difficulty":  difficulty,
                 "home_position": home_position,
                 "needs_meel":  needs_meel,
+                **({"is_public": False} if personal else {}),
             }
 
             sid = st.session_state.get(_SB_SID)
@@ -1696,6 +1735,8 @@ def tab_sessions():
 
             # Insert items
             db.table("training_session_item").insert(item_rows(sid, items)).execute()
+            if personal:
+                save_assigned_people(sid, people)
 
         st.success(f"✅ Session **{title}** saved (id {sid}).")
         bust_cache()
