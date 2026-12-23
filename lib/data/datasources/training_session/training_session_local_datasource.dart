@@ -54,7 +54,7 @@ abstract class TrainingSessionLocalDataSource {
   Future<List<Map<String, dynamic>>> getTrainingSessionsTable();
 
   /// Fetches all Exercises from the local storage
-  Future<List<Map<String, dynamic>>> getExerciseTable();
+  Future<List<Map<String, dynamic>>> getMovementTable();
 
   /// Fetches all training_session_items from the local storage
   Future<List<Map<String, dynamic>>> getTrainingSessionItemTable();
@@ -267,8 +267,8 @@ class TrainingSessionLocalDataSourceImpl
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getExerciseTable() async {
-    // TODO: implement getExerciseTable using a real local database like sqflite or isar
+  Future<List<Map<String, dynamic>>> getMovementTable() async {
+    // TODO: implement getMovementTable using a real local database like sqflite or isar
     // For now, returning an empty list as a placeholder.
     return [];
   }

@@ -15,13 +15,13 @@ List<TrainingItem> resolveSessionItems({
   required List<TrainingItem> items,
   required Map<int, Progression> ladders,
   required Map<int, LadderStep> steps,
-  required Set<int> learntExerciseIds,
+  required Set<int> learntMovementIds,
 }) {
   final setsSeen = <int, int>{};
   final resolved = <TrainingItem>[];
   for (final item in items) {
     if (item.isLearn) {
-      if (!learntExerciseIds.contains(item.exerciseId)) resolved.add(item);
+      if (!learntMovementIds.contains(item.movementId)) resolved.add(item);
       continue;
     }
     final ladder = ladders[item.progressionId];
@@ -36,7 +36,7 @@ List<TrainingItem> resolveSessionItems({
     resolved.add(TrainingItem(
       id: item.id,
       sessionId: item.sessionId,
-      exerciseId: ladder.levels[step.levelIndex].exerciseId,
+      movementId: ladder.levels[step.levelIndex].movementId,
       position: item.position,
       prescription: RepsPresc(reps),
       // The player counts a ladder's reps instead of showing the time.

@@ -9,7 +9,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 /// reference it on users' devices.
 abstract final class HiveTypeIds {
   static const int trainingSession = 0;
-  static const int exercise = 1;
+  static const int movement = 1;
   static const int trainingSessionItem = 2;
   static const int sessionCompletionRecord = 3;
   static const int pathItemCompletion = 4;

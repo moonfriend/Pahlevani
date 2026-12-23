@@ -5,7 +5,7 @@ import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/domain/entities/usage/usage_event.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/presentation/bloc/audio_catalog/audio_catalog_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/player_mode.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_session_cubit.dart';
@@ -14,7 +14,7 @@ import 'package:pahlevani/presentation/usage/usage_scope.dart';
 
 import '../../fakes/fake_audio_catalog_repository.dart';
 import '../../fakes/fake_download_repository.dart';
-import '../../fakes/fake_learnt_exercises_repository.dart';
+import '../../fakes/fake_learnt_movements_repository.dart';
 import '../../fakes/fake_training_session_repository.dart';
 import '../../fakes/fake_usage_tracker.dart';
 import '../../fakes/test_seed_data.dart';
@@ -23,8 +23,8 @@ void main() {
   setUp(() async {
     await getIt.reset();
     getIt
-      ..registerSingleton<LearntExercisesRepository>(
-          FakeLearntExercisesRepository())
+      ..registerSingleton<LearntMovementsRepository>(
+          FakeLearntMovementsRepository())
       ..registerSingleton<DownloadRepository>(FakeDownloadRepository());
   });
   tearDown(getIt.reset);

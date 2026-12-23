@@ -4,8 +4,8 @@ import 'package:equatable/equatable.dart';
 class LadderSet extends Equatable {
   const LadderSet({
     required this.index,
-    required this.exerciseId,
-    required this.exerciseName,
+    required this.movementId,
+    required this.movementName,
     required this.progressionId,
     required this.levelId,
     required this.target,
@@ -14,8 +14,8 @@ class LadderSet extends Equatable {
 
   /// The move's index in the played session.
   final int index;
-  final int exerciseId;
-  final String exerciseName;
+  final int movementId;
+  final String movementName;
   final int progressionId;
   final int levelId;
   final int target;
@@ -26,8 +26,8 @@ class LadderSet extends Equatable {
   @override
   List<Object?> get props => [
         index,
-        exerciseId,
-        exerciseName,
+        movementId,
+        movementName,
         progressionId,
         levelId,
         target,

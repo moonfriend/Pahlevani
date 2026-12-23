@@ -1,6 +1,6 @@
 import 'package:pahlevani/domain/entities/training_session/move_variation.dart';
 
-class ExerciseMedia {
+class MovementMedia {
   final String type; // 'video' | 'photo' | 'none'
   final String? src;
   final String? poster;
@@ -9,25 +9,23 @@ class ExerciseMedia {
   /// Only meaningful when type == 'video'. Null = no anchor set.
   final int? videoAnchorMs;
 
-  const ExerciseMedia(
+  const MovementMedia(
       {required this.type, this.src, this.poster, this.videoAnchorMs});
 
-  static const none = ExerciseMedia(type: 'none');
+  static const none = MovementMedia(type: 'none');
 
   bool get hasAsset =>
       (type == 'video' || type == 'photo') && src != null && src!.isNotEmpty;
 }
 
-class Exercise {
+class Movement {
   final int id;
-  final int? movementId;
   final String name;
   final String? titleFa;
-  final String? gloss;
   final String? audioFileUrl;
   final int repetitionsDefault;
   final int? durationSeconds;
-  final ExerciseMedia media;
+  final MovementMedia media;
 
   /// Long-form description for the move's info page (from `movement_info`).
   final String? description;
@@ -57,16 +55,14 @@ class Exercise {
   /// Lighter → harder variants, lightest first. Empty when none.
   final List<MoveVariation> variations;
 
-  const Exercise({
+  const Movement({
     required this.id,
-    this.movementId,
     required this.name,
     this.titleFa,
-    this.gloss,
     this.audioFileUrl,
     this.repetitionsDefault = 1,
     this.durationSeconds,
-    this.media = ExerciseMedia.none,
+    this.media = MovementMedia.none,
     this.description,
     this.videoUrl,
     this.audioAnchorMs,

@@ -3,7 +3,7 @@ import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/morshed.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
@@ -25,35 +25,35 @@ final _snapshot = buildDomainSnapshotFromDomain(
     TrainingSession(id: 1, title: 'One', description: '', difficulty: 1),
     TrainingSession(id: 2, title: 'Two', description: '', difficulty: 1),
   ],
-  exercises: const [
-    Exercise(
+  movements: const [
+    Movement(
         id: 10,
         name: 'Shena',
         movementTypeId: 4,
-        media: ExerciseMedia(type: 'video', src: _video, poster: _poster)),
-    Exercise(
+        media: MovementMedia(type: 'video', src: _video, poster: _poster)),
+    Movement(
         id: 11,
         name: 'Charkh',
         movementTypeId: 5,
-        media: ExerciseMedia(type: 'video', src: _ownVideo)),
+        media: MovementMedia(type: 'video', src: _ownVideo)),
   ],
   items: const [
     TrainingItem(
         id: 1,
         sessionId: 1,
-        exerciseId: 10,
+        movementId: 10,
         position: 0,
         prescription: RepsPresc(1)),
     TrainingItem(
         id: 2,
         sessionId: 1,
-        exerciseId: 11,
+        movementId: 11,
         position: 1,
         prescription: RepsPresc(1)),
     TrainingItem(
         id: 3,
         sessionId: 2,
-        exerciseId: 10,
+        movementId: 10,
         position: 0,
         prescription: RepsPresc(1)),
   ],

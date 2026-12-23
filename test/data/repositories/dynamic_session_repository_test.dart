@@ -9,7 +9,7 @@ import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/usecases/progression/ladder_progress_of.dart';
 
-import '../../fakes/fake_learnt_exercises_repository.dart';
+import '../../fakes/fake_learnt_movements_repository.dart';
 import '../../fakes/fake_progression.dart';
 import '../../fakes/fake_training_session_repository.dart';
 import '../../fakes/ladder_seed.dart';
@@ -18,12 +18,12 @@ import '../../fakes/test_seed_data.dart';
 void main() {
   late FakeSessionRunRepository runs;
   late FakeProgressionRepository ladders;
-  late FakeLearntExercisesRepository learnt;
+  late FakeLearntMovementsRepository learnt;
 
   setUp(() {
     runs = FakeSessionRunRepository();
     ladders = FakeProgressionRepository([pushUpLadder]);
-    learnt = FakeLearntExercisesRepository();
+    learnt = FakeLearntMovementsRepository();
   });
 
   DynamicSessionRepository repository(
@@ -40,7 +40,7 @@ void main() {
   Future<List<(int, int)>> today() async => [
         for (final i
             in (await repository().getTrainingSessions()).itemsBySessionId[5]!)
-          (i.exerciseId, i.isLearn ? 0 : (i.prescription as RepsPresc).count)
+          (i.movementId, i.isLearn ? 0 : (i.prescription as RepsPresc).count)
       ];
 
   test('first time: Learn plays, the third set is not there', () async {
@@ -60,7 +60,7 @@ void main() {
         await today(), [(203, 2), (201, 38), (204, 2), (201, 37), (201, 37)]);
   });
 
-  test('a new level changes the exercise; Learn does not come back', () async {
+  test('a new level changes the movement; Learn does not come back', () async {
     learnt.learntIds.add(201);
     runs.runs.add(ladderRun([50, 50, 50], [50, 50, 50]));
     expect(await today(), [(203, 2), (202, 10), (204, 2), (202, 10)]);
@@ -104,7 +104,7 @@ void main() {
             ...both.itemsBySessionId,
             ...ladder.itemsBySessionId
           },
-          exercisesById: {...both.exercisesById, ...ladder.exercisesById},
+          movementsById: {...both.movementsById, ...ladder.movementsById},
         ));
     final result = await off.syncFromRemote();
     expect(result.sessionsById.keys, [1, 2]);
@@ -115,7 +115,7 @@ void main() {
   group('item fields survive', () {
     const json = {
       'training_session_id': 5,
-      'exercise_id': 201,
+      'movement_id': 201,
       'position': 3,
       'reps_to_do': 30,
       'kind': 'learn',
@@ -132,7 +132,7 @@ void main() {
     test('from the device cache',
         () => check(HiveTrainingSessionItem.fromJson(json).toDomain()));
 
-    test('a row from before the migration is a plain exercise', () {
+    test('a row from before the migration is a plain movement', () {
       final old = {...json}
         ..remove('kind')
         ..remove('progression_id');

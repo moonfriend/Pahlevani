@@ -1,7 +1,7 @@
 import 'package:pahlevani/domain/entities/audio/audio_clip.dart';
 import 'package:pahlevani/domain/entities/audio/training_item_with_audio.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
@@ -86,23 +86,23 @@ class BuildPlaybackQueue {
     final ladderLevels = <int, int>{};
     for (final item
         in snap.itemsBySessionId[sessionId] ?? const <TrainingItem>[]) {
-      final rawExercise = snap.exercisesById[item.exerciseId];
-      if (rawExercise == null) continue;
+      final rawMovement = snap.movementsById[item.movementId];
+      if (rawMovement == null) continue;
 
       if (item.isLearn) {
         // Nothing to teach without a video, and no recording to play.
-        if (!withLearnItems || !rawExercise.hasLearningVideo) continue;
+        if (!withLearnItems || !rawMovement.hasLearningVideo) continue;
         final video = await ResolveLearningVideo(_downloads)(
-            rawExercise.videoUrl,
+            rawMovement.videoUrl,
             useRemoteMedia: useRemoteMedia);
         if (video == null) audioMissing = true;
         items.add(PlaybackItem(
-          source: ItemDetail(item: item, exercise: rawExercise),
+          source: ItemDetail(item: item, movement: rawMovement),
           track: TrainingItemWithAudio(
             id: item.id.toString(),
-            title: 'Learn: ${rawExercise.name}',
+            title: 'Learn: ${rawMovement.name}',
             recordings: const [],
-            media: rawExercise.media,
+            media: rawMovement.media,
           ),
           learningVideo: video ?? '',
         ));
@@ -115,21 +115,21 @@ class BuildPlaybackQueue {
       }
 
       final resolvedTracks = resolveAudioTracks(
-        movementTypeId: rawExercise.movementTypeId,
+        movementTypeId: rawMovement.movementTypeId,
         chosenMorshedId: morshedId,
         availableTracks: audioTracks,
       );
       // The main recording stands in for the exercise's audio fields (info
       // page, history, Learning mode); the player gets all of them.
-      final exercise = resolvedTracks.isEmpty
-          ? rawExercise
-          : _withResolvedAudio(rawExercise, resolvedTracks.first);
-      final source = ItemDetail(item: item, exercise: exercise);
-      final videoAnchorMs = exercise.media.videoAnchorMs;
+      final movement = resolvedTracks.isEmpty
+          ? rawMovement
+          : _withResolvedAudio(rawMovement, resolvedTracks.first);
+      final source = ItemDetail(item: item, movement: movement);
+      final videoAnchorMs = movement.media.videoAnchorMs;
 
       final recordings = <AudioClip>[];
       for (final recording in resolvedTracks.isEmpty
-          ? [_ownRecording(exercise)]
+          ? [_ownRecording(movement)]
           : resolvedTracks.map(_Recording.fromTrack)) {
         if (recording.url.isEmpty) continue;
         final path = useRemoteMedia
@@ -152,17 +152,17 @@ class BuildPlaybackQueue {
       }
 
       final (media, videoReady) = await ResolveMoveMedia(_downloads)(
-          exercise.media,
+          movement.media,
           useRemoteMedia: useRemoteMedia);
 
       items.add(PlaybackItem(
         source: source,
         track: TrainingItemWithAudio(
           id: item.id.toString(),
-          title: exercise.name,
+          title: movement.name,
           recordings: recordings,
           media: media,
-          defaultRepetitions: exercise.repetitionsDefault,
+          defaultRepetitions: movement.repetitionsDefault,
           userRepetitions: switch (item.prescription) {
             RepsPresc(:final count) => count,
             _ => null,
@@ -178,15 +178,13 @@ class BuildPlaybackQueue {
 
 /// Substitutes a resolved recording's audio-shaped fields onto [base] —
 /// everything else (name, media, description...) stays the exercise's own.
-/// Kept here rather than as an Exercise.copyWith so the training_session
+/// Kept here rather than as an Movement.copyWith so the training_session
 /// entity doesn't need to know about the audio_catalog module.
-Exercise _withResolvedAudio(Exercise base, MovementAudioTrack track) =>
-    Exercise(
+Movement _withResolvedAudio(Movement base, MovementAudioTrack track) =>
+    Movement(
       id: base.id,
-      movementId: base.movementId,
       name: base.name,
       titleFa: base.titleFa,
-      gloss: base.gloss,
       audioFileUrl: track.audioUrl,
       repetitionsDefault: track.repetitionsDefault,
       durationSeconds: track.durationSeconds,
@@ -224,9 +222,9 @@ class _Recording {
 }
 
 /// No curated recording for the movement: the exercise's own audio, if any.
-_Recording _ownRecording(Exercise exercise) => _Recording(
-      url: exercise.audioFileUrl?.trim() ?? '',
-      reps: exercise.repetitionsDefault,
-      durationSeconds: exercise.durationSeconds,
-      audioAnchorMs: exercise.audioAnchorMs,
+_Recording _ownRecording(Movement movement) => _Recording(
+      url: movement.audioFileUrl?.trim() ?? '',
+      reps: movement.repetitionsDefault,
+      durationSeconds: movement.durationSeconds,
+      audioAnchorMs: movement.audioAnchorMs,
     );

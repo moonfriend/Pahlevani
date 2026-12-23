@@ -25,10 +25,10 @@ import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/data/services/audio_players_service_impl.dart';
 import 'package:pahlevani/data/services/no_op_notification_service.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/tracking/training_history_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
@@ -40,7 +40,7 @@ import 'package:pahlevani/presentation/pages/player/training_session_player_page
 
 import '../test/fakes/fake_audio_catalog_repository.dart';
 import '../test/fakes/fake_download_repository.dart';
-import '../test/fakes/fake_learnt_exercises_repository.dart';
+import '../test/fakes/fake_learnt_movements_repository.dart';
 import '../test/fakes/fake_training_history_repository.dart';
 import '../test/fakes/fake_training_session_repository.dart';
 import '../test/fakes/test_seed_data.dart';
@@ -76,19 +76,19 @@ void main() {
     ]);
     expect(r.exitCode, 0, reason: '${r.stderr}');
 
-    final videoExercise = Exercise(
+    final videoExercise = Movement(
       id: testExercise1.id,
       name: testExercise1.name,
       audioFileUrl: testExercise1.audioFileUrl,
       repetitionsDefault: testExercise1.repetitionsDefault,
-      media: ExerciseMedia(type: 'video', src: _clipPath),
+      media: MovementMedia(type: 'video', src: _clipPath),
     );
     final snapshot = DomainSnapshot(
       sessionsById: {testSession1.id: testSession1},
       itemsBySessionId: {
         testSession1.id: [testItem1]
       },
-      exercisesById: {videoExercise.id: videoExercise},
+      movementsById: {videoExercise.id: videoExercise},
     );
     await getIt.reset();
     getIt
@@ -97,8 +97,8 @@ void main() {
       ..registerSingleton<TrainingSessionRepository>(
           FakeTrainingSessionRepository(snapshot))
       ..registerSingleton<AudioCatalogRepository>(FakeAudioCatalogRepository())
-      ..registerSingleton<LearntExercisesRepository>(
-          FakeLearntExercisesRepository())
+      ..registerSingleton<LearntMovementsRepository>(
+          FakeLearntMovementsRepository())
       ..registerSingleton<TrainingHistoryRepository>(
           FakeTrainingHistoryRepository())
       ..registerSingleton<PlayerNotificationService>(NoOpNotificationService());

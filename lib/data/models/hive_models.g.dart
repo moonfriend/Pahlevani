@@ -73,27 +73,25 @@ class HiveTrainingSessionAdapter extends TypeAdapter<HiveTrainingSession> {
           typeId == other.typeId;
 }
 
-class HiveExerciseAdapter extends TypeAdapter<HiveExercise> {
+class HiveMovementAdapter extends TypeAdapter<HiveMovement> {
   @override
   final int typeId = 1;
 
   @override
-  HiveExercise read(BinaryReader reader) {
+  HiveMovement read(BinaryReader reader) {
     final numOfFields = reader.readByte();
     final fields = <int, dynamic>{
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
-    return HiveExercise(
+    return HiveMovement(
       id: fields[0] as int,
       name: fields[1] as String,
       position: fields[5] as int,
       repetitions: fields[6] as int?,
       titleFa: fields[8] as String?,
-      gloss: fields[9] as String?,
       mediaType: fields[10] as String?,
       mediaSrc: fields[11] as String?,
       mediaPoster: fields[12] as String?,
-      movementId: fields[13] as int?,
       description: fields[14] as String?,
       videoUrl: fields[15] as String?,
       videoAnchorMs: fields[17] as int?,
@@ -105,9 +103,9 @@ class HiveExerciseAdapter extends TypeAdapter<HiveExercise> {
   }
 
   @override
-  void write(BinaryWriter writer, HiveExercise obj) {
+  void write(BinaryWriter writer, HiveMovement obj) {
     writer
-      ..writeByte(17)
+      ..writeByte(15)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -118,16 +116,12 @@ class HiveExerciseAdapter extends TypeAdapter<HiveExercise> {
       ..write(obj.repetitions)
       ..writeByte(8)
       ..write(obj.titleFa)
-      ..writeByte(9)
-      ..write(obj.gloss)
       ..writeByte(10)
       ..write(obj.mediaType)
       ..writeByte(11)
       ..write(obj.mediaSrc)
       ..writeByte(12)
       ..write(obj.mediaPoster)
-      ..writeByte(13)
-      ..write(obj.movementId)
       ..writeByte(14)
       ..write(obj.description)
       ..writeByte(15)
@@ -150,7 +144,7 @@ class HiveExerciseAdapter extends TypeAdapter<HiveExercise> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is HiveExerciseAdapter &&
+      other is HiveMovementAdapter &&
           runtimeType == other.runtimeType &&
           typeId == other.typeId;
 }
@@ -174,13 +168,14 @@ class HiveTrainingSessionItemAdapter
       isTracked: fields[4] == null ? false : fields[4] as bool,
       kind: fields[5] as String?,
       progressionId: fields[6] as int?,
+      rowId: fields[7] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, HiveTrainingSessionItem obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.trainingSessionId)
       ..writeByte(1)
@@ -194,7 +189,9 @@ class HiveTrainingSessionItemAdapter
       ..writeByte(5)
       ..write(obj.kind)
       ..writeByte(6)
-      ..write(obj.progressionId);
+      ..write(obj.progressionId)
+      ..writeByte(7)
+      ..write(obj.rowId);
   }
 
   @override

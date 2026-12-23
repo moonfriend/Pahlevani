@@ -15,7 +15,7 @@ import 'package:pahlevani/domain/repositories/download_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/usecases/audio_catalog/effective_morshed.dart';
 import 'package:pahlevani/domain/usecases/audio_catalog/resolve_audio_track.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/usecases/library/library_moves.dart'
     as catalogue;
 import 'package:pahlevani/domain/usecases/progression/ladder_progress_of.dart';
@@ -203,26 +203,26 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
       _currentDownloadStatus[sessionId] ?? DownloadStatus.notDownloaded;
 
   /// The Library's moves: every loaded move once, sorted by name.
-  List<Exercise> get libraryMoves =>
-      catalogue.libraryMoves(_currentTSSnapshot.exercisesById.values);
+  List<Movement> get libraryMoves =>
+      catalogue.libraryMoves(_currentTSSnapshot.movementsById.values);
 
   /// Estimated play seconds of one session move with the athlete's
   /// Morshed, or null when unknown (exercise missing, or no recording).
   int? moveDurationSeconds(TrainingItem item) {
-    final exercise = _currentTSSnapshot.exercisesById[item.exerciseId];
-    if (exercise == null) return null;
+    final movement = _currentTSSnapshot.movementsById[item.movementId];
+    if (movement == null) return null;
     // Same resolution the player actually plays through — there is no more
     // legacy per-exercise fallback, so when this comes up null the move's
     // duration is simply unknown.
     final resolved = resolveAudioTrack(
-      movementTypeId: exercise.movementTypeId,
+      movementTypeId: movement.movementTypeId,
       chosenMorshedId: _selectedMorshedId,
       availableTracks: _audioTracks,
     );
     final trackDuration = resolved?.durationSeconds;
     if (trackDuration == null) return null;
     final defaultReps =
-        resolved?.repetitionsDefault ?? exercise.repetitionsDefault;
+        resolved?.repetitionsDefault ?? movement.repetitionsDefault;
     final repsToDo = item.prescription is RepsPresc
         ? (item.prescription as RepsPresc).count
         : defaultReps;

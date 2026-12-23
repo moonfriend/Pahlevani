@@ -4,16 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/presentation/pages/library/learning_card_page.dart';
 
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 
-const _followAlong = ExerciseMedia(
+const _followAlong = MovementMedia(
     type: 'video', src: '/follow-along.mp4', poster: '/poster.jpg');
 
-const _move = Exercise(
+const _move = Movement(
   id: 1,
   name: 'Shena',
   media: _followAlong,
@@ -44,19 +44,19 @@ Future<void> _open(WidgetTester tester, LearningMove move) async {
 void main() {
   setUp(() async {
     await getIt.reset();
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
   });
   tearDown(() => getIt.reset());
 
   test('the card plays the resolved learning video', () {
-    final move = LearningMove.fromExercise(_move,
+    final move = LearningMove.fromMovement(_move,
         media: _followAlong, learningVideoSrc: '/learn.mp4');
     expect(move.videoSrc, '/learn.mp4');
   });
 
   test('a ready follow-along video is never played on the card', () {
-    final move = LearningMove.fromExercise(_move,
+    final move = LearningMove.fromMovement(_move,
         media: _followAlong, learningVideoSrc: null);
     expect(move.videoSrc, isNull);
   });
@@ -66,7 +66,7 @@ void main() {
       'follow-along poster stays as the still', (tester) async {
     await _open(
         tester,
-        LearningMove.fromExercise(_move,
+        LearningMove.fromMovement(_move,
             media: _followAlong, learningVideoSrc: null));
 
     expect(find.bySemanticsLabel('Play video'), findsNothing);
@@ -76,7 +76,7 @@ void main() {
   testWidgets('with a learning video: the play button shows', (tester) async {
     await _open(
         tester,
-        LearningMove.fromExercise(_move,
+        LearningMove.fromMovement(_move,
             media: _followAlong, learningVideoSrc: '/learn.mp4'));
 
     expect(find.bySemanticsLabel('Play video'), findsOneWidget);

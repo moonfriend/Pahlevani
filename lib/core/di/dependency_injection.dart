@@ -33,7 +33,7 @@ import '../../data/datasources/training_session/training_session_remote_datasour
 import '../../data/repositories_impl/audio_catalog_repository_impl.dart';
 import '../../data/repositories_impl/auth_repository_impl.dart';
 import '../../data/repositories_impl/download_repository_impl.dart';
-import '../../data/repositories_impl/learnt_exercises_repository_impl.dart';
+import '../../data/repositories_impl/learnt_movements_repository_impl.dart';
 import '../../data/repositories_impl/path/path_progress_repository_impl.dart';
 import '../../data/repositories_impl/path_repository_impl.dart';
 import '../../data/repositories_impl/activation_repository_impl.dart';
@@ -51,7 +51,7 @@ import '../../data/services/pahlevani_audio_handler.dart';
 import '../../domain/repositories/audio_catalog_repository.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/download_repository.dart';
-import '../../domain/repositories/learnt_exercises_repository.dart';
+import '../../domain/repositories/learnt_movements_repository.dart';
 import '../../domain/repositories/path/path_progress_repository.dart';
 import '../../domain/repositories/path_repository.dart';
 import '../../domain/repositories/activation_repository.dart';
@@ -133,7 +133,7 @@ class DependencyInjection {
         ),
         ladders: getIt<ProgressionRepository>(),
         runs: getIt<SessionRunRepository>(),
-        learnt: getIt<LearntExercisesRepository>(),
+        learnt: getIt<LearntMovementsRepository>(),
       ),
     );
 
@@ -143,8 +143,8 @@ class DependencyInjection {
       ),
     );
 
-    getIt.registerLazySingleton<LearntExercisesRepository>(
-        () => LearntExercisesRepositoryImpl());
+    getIt.registerLazySingleton<LearntMovementsRepository>(
+        () => LearntMovementsRepositoryImpl());
 
     getIt.registerLazySingleton<PathRemoteDataSource>(
         () => PathRemoteDataSourceImpl());

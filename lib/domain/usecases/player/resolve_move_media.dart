@@ -1,4 +1,4 @@
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
 
 /// Local copies of a move's photo, or video and poster, where downloaded.
@@ -11,14 +11,14 @@ class ResolveMoveMedia {
   const ResolveMoveMedia(this._downloads);
 
   /// [useRemoteMedia]: the web app, which streams instead of downloading.
-  Future<(ExerciseMedia, bool videoReady)> call(ExerciseMedia media,
+  Future<(MovementMedia, bool videoReady)> call(MovementMedia media,
       {required bool useRemoteMedia}) async {
     if (media.type == 'photo' && media.hasAsset) {
       final localImage = await _downloads.getLocalImagePath(media.src!);
       return (
         localImage == null
             ? media
-            : ExerciseMedia(type: 'photo', src: localImage),
+            : MovementMedia(type: 'photo', src: localImage),
         false,
       );
     }
@@ -29,7 +29,7 @@ class ResolveMoveMedia {
           ? await _downloads.getLocalImagePath(posterUrl)
           : null;
       return (
-        ExerciseMedia(
+        MovementMedia(
           type: 'video',
           src: localVideo ?? media.src,
           poster: localPoster ?? posterUrl,

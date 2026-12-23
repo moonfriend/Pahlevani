@@ -26,7 +26,7 @@ class Progression extends Equatable {
 class ProgressionLevel extends Equatable {
   const ProgressionLevel({
     required this.id,
-    required this.exerciseId,
+    required this.movementId,
     required this.standards,
     this.growthPercent = 12,
     this.regressBelowPercent = 80,
@@ -34,7 +34,7 @@ class ProgressionLevel extends Equatable {
   });
 
   final int id;
-  final int exerciseId;
+  final int movementId;
 
   /// The milestones, as reps per set: `[[30, 30], [50, 50]]`. Totals rise.
   final List<List<int>> standards;
@@ -51,7 +51,7 @@ class ProgressionLevel extends Equatable {
   @override
   List<Object?> get props => [
         id,
-        exerciseId,
+        movementId,
         standards,
         growthPercent,
         regressBelowPercent,

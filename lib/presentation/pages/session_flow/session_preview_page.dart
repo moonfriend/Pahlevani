@@ -222,13 +222,13 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
     _movesOpened++;
     context.usage.track(PreviewMoveOpened(
         sessionId: _sessionId,
-        movementId: detail.exercise.id,
+        movementId: detail.movement.id,
         position: position));
     final seconds =
         context.read<TrainingSessionCubit>().moveDurationSeconds(detail.item);
     return openMoveCard(
       context,
-      detail.exercise,
+      detail.movement,
       from: CardSource.preview,
       target: _countedTarget(detail),
       minutes: seconds == null ? null : _wholeMinutes(seconds),
@@ -270,8 +270,8 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
         _MoveRow(
           number: i + 1,
           name: moves[i].item.isLearn
-              ? 'Learn: ${moves[i].exercise.name}'
-              : moves[i].exercise.name,
+              ? 'Learn: ${moves[i].movement.name}'
+              : moves[i].movement.name,
           reps: _countedTarget(moves[i]),
           seconds: seconds[i],
           onTap: () => _openMove(moves[i], i),
@@ -537,7 +537,7 @@ class _Header extends StatelessWidget {
   /// A still from the first move that has one: its photo or video poster.
   String? get _still {
     for (final m in moves) {
-      final media = m.exercise.media;
+      final media = m.movement.media;
       final src = media.type == 'photo' ? media.src : media.poster;
       if (src != null && src.isNotEmpty) return src;
     }

@@ -15,7 +15,7 @@ void main() {
       test(c['name'] as String, () {
         final level = ProgressionLevel(
           id: 1,
-          exerciseId: 1,
+          movementId: 1,
           standards: _lists(c['standards']),
           growthPercent: c['growth_percent'] as int,
         );
@@ -24,7 +24,7 @@ void main() {
     }
   });
 
-  const level = ProgressionLevel(id: 1, exerciseId: 1, standards: [
+  const level = ProgressionLevel(id: 1, movementId: 1, standards: [
     [30, 30],
     [50, 50],
     [50, 50, 50],

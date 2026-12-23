@@ -4,22 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/presentation/pages/library/learning_card_page.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_video_player_platform.dart';
 
-const _followAlong = ExerciseMedia(
+const _followAlong = MovementMedia(
     type: 'video', src: '/follow-along.mp4', poster: '/poster.jpg');
 
 /// A move with no learning video made yet.
-const _noLearning = Exercise(id: 1, name: 'Charkh', media: _followAlong);
+const _noLearning = Movement(id: 1, name: 'Charkh', media: _followAlong);
 
 /// A move with a learning video.
-const _withLearning = Exercise(
+const _withLearning = Movement(
     id: 2, name: 'Shena', media: _followAlong, videoUrl: 'https://r2/l.mp4');
 
 late FakeVideoPlayerPlatform _video;
@@ -66,30 +66,30 @@ Future<void> _choose(WidgetTester tester, String label) async {
 void main() {
   setUp(() async {
     await getIt.reset();
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
     _video = FakeVideoPlayerPlatform();
     VideoPlayerPlatform.instance = _video;
   });
   tearDown(() => getIt.reset());
 
-  group('LearningMove.fromExercise', () {
+  group('LearningMove.fromMovement', () {
     test('a ready follow-along video becomes the card\'s second video', () {
-      final move = LearningMove.fromExercise(_noLearning,
+      final move = LearningMove.fromMovement(_noLearning,
           media: _followAlong, learningVideoSrc: null, followAlongReady: true);
       expect(move.followAlongVideoSrc, '/follow-along.mp4');
       expect(move.videoSrc, isNull, reason: 'still no learning video');
     });
 
     test('not on the device → none', () {
-      final move = LearningMove.fromExercise(_noLearning,
+      final move = LearningMove.fromMovement(_noLearning,
           media: _followAlong, learningVideoSrc: null, followAlongReady: false);
       expect(move.followAlongVideoSrc, isNull);
     });
 
     test('a photo move has none', () {
-      final move = LearningMove.fromExercise(_noLearning,
-          media: const ExerciseMedia(type: 'photo', src: '/p.jpg'),
+      final move = LearningMove.fromMovement(_noLearning,
+          media: const MovementMedia(type: 'photo', src: '/p.jpg'),
           learningVideoSrc: null,
           followAlongReady: true);
       expect(move.followAlongVideoSrc, isNull);
@@ -101,7 +101,7 @@ void main() {
       'Follow-along plays that video, Learning goes back', (tester) async {
     await _open(
         tester,
-        LearningMove.fromExercise(_noLearning,
+        LearningMove.fromMovement(_noLearning,
             media: _followAlong,
             learningVideoSrc: null,
             followAlongReady: true));
@@ -124,7 +124,7 @@ void main() {
       (tester) async {
     await _open(
         tester,
-        LearningMove.fromExercise(_withLearning,
+        LearningMove.fromMovement(_withLearning,
             media: _followAlong,
             learningVideoSrc: '/learn.mp4',
             followAlongReady: true),
@@ -141,7 +141,7 @@ void main() {
   testWidgets('no follow-along video on the device: no toggle', (tester) async {
     await _open(
         tester,
-        LearningMove.fromExercise(_noLearning,
+        LearningMove.fromMovement(_noLearning,
             media: _followAlong,
             learningVideoSrc: null,
             followAlongReady: false));
@@ -153,7 +153,7 @@ void main() {
       (tester) async {
     await _open(
         tester,
-        LearningMove.fromExercise(_noLearning,
+        LearningMove.fromMovement(_noLearning,
             media: _followAlong,
             learningVideoSrc: null,
             followAlongReady: true),
@@ -168,7 +168,7 @@ void main() {
       (tester) async {
     await _open(
         tester,
-        LearningMove.fromExercise(_noLearning,
+        LearningMove.fromMovement(_noLearning,
             media: _followAlong,
             learningVideoSrc: null,
             followAlongReady: true));

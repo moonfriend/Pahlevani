@@ -1,8 +1,8 @@
 // Focus: Primarily concerned with storing and retrieving structured metadata and content definitions of training sessions, exercises (tracks), and their relationships.
 // Responsibilities:
 // Storing detailed information about each TrainingSession (e.g., its ID, name, author, type, and potentially a list of its constituent items/exercises).
-// Storing information about individual HiveExercise (tracks/audio files) like their name, author, URL (which TrainingSessionLocalDataSource might use to download the actual file).
-// Storing HiveTrainingSessionItem which likely links TrainingSessions to their HiveExercises, defining the content and order within a session.
+// Storing information about individual HiveMovement (tracks/audio files) like their name, author, URL (which TrainingSessionLocalDataSource might use to download the actual file).
+// Storing HiveTrainingSessionItem which likely links TrainingSessions to their HiveMovements, defining the content and order within a session.
 // Managing synchronization status (e.g., lastSyncTime, isDataStale).
 // Providing methods to save, retrieve, and clear this structured data.
 
@@ -33,11 +33,11 @@ class TrainingSessionLocalDatabase {
   // box written under the brief String-typed version would otherwise throw
   // the same class of crash as above.
   //
-  // 5: HiveExercise fields 2/3/4/7/16 (author/type/audioFileUrl/
+  // 5: HiveMovement fields 2/3/4/7/16 (author/type/audioFileUrl/
   // durationSeconds/audioAnchorMs) were removed when the legacy
   // per-exercise Morshed/audio columns dropped (migration
   // 0034_drop_legacy_exercise_audio_columns.sql). Not safety-critical the
-  // way 3→4 was — HiveExerciseAdapter.read() never dereferences the now-gone
+  // way 3→4 was — HiveMovementAdapter.read() never dereferences the now-gone
   // indices, so stale bytes there are harmless — but bumped anyway for
   // hygiene, to clear them out on next sync.
   static const int _cacheVersion = 5;
@@ -48,7 +48,7 @@ class TrainingSessionLocalDatabase {
   static Future<void> init() async {
     await Hive.initFlutter();
     registerHiveAdapter(HiveTrainingSessionAdapter());
-    registerHiveAdapter(HiveExerciseAdapter());
+    registerHiveAdapter(HiveMovementAdapter());
     registerHiveAdapter(HiveTrainingSessionItemAdapter());
     await _migrateIfNeeded();
   }
@@ -79,8 +79,8 @@ class TrainingSessionLocalDatabase {
   static const String _trackBoxName = 'tracks';
   static const String _trainingSessionSongBoxName = 'training_session_items';
 
-  Future<Box<HiveExercise>> _getTrackBox() async {
-    return await Hive.openBox<HiveExercise>(_trackBoxName);
+  Future<Box<HiveMovement>> _getTrackBox() async {
+    return await Hive.openBox<HiveMovement>(_trackBoxName);
   }
 
   Future<Box<HiveTrainingSessionItem>> getTrainingSessionItemBox() async {
@@ -131,16 +131,16 @@ class TrainingSessionLocalDatabase {
   }
 
   /// Save tracks to local database
-  /// [Exercise] is a list of HiveAudio objects representing the tracks table.
-  Future<void> saveExercises(List<HiveExercise> exercises) async {
+  /// [Movement] is a list of HiveAudio objects representing the tracks table.
+  Future<void> saveMovements(List<HiveMovement> movements) async {
     final box = await _getTrackBox();
     await box.clear();
-    await box.addAll(exercises);
+    await box.addAll(movements);
   }
 
   /// Get all tracks from local database
   /// Returns a list of HiveAudio objects.
-  Future<List<HiveExercise>> getTracks() async {
+  Future<List<HiveMovement>> getTracks() async {
     final box = await _getTrackBox();
     return box.values.toList();
   }

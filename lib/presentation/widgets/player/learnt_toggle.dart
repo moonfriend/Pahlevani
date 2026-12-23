@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_colors.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import '../../../domain/entities/usage/usage_event.dart';
 import '../../usage/usage_scope.dart';
 
@@ -13,8 +13,8 @@ import '../../usage/usage_scope.dart';
 /// Learning Mode skip its prompt for it from the next time that session is
 /// opened; un-marking it (from either surface) brings the prompt back.
 class LearntToggle extends StatefulWidget {
-  const LearntToggle({super.key, required this.exerciseId});
-  final int exerciseId;
+  const LearntToggle({super.key, required this.movementId});
+  final int movementId;
 
   @override
   State<LearntToggle> createState() => _LearntToggleState();
@@ -31,20 +31,20 @@ class _LearntToggleState extends State<LearntToggle> {
   }
 
   Future<void> _load() async {
-    final ids = await getIt<LearntExercisesRepository>().getLearntExerciseIds();
+    final ids = await getIt<LearntMovementsRepository>().getLearntMovementIds();
     if (!mounted) return;
     setState(() {
-      _learnt = ids.contains(widget.exerciseId);
+      _learnt = ids.contains(widget.movementId);
       _loaded = true;
     });
   }
 
   Future<void> _toggle(bool value) async {
     context.usage.track(LearningCardLearntToggled(
-        movementId: widget.exerciseId, learnt: value));
+        movementId: widget.movementId, learnt: value));
     setState(() => _learnt = value);
-    await getIt<LearntExercisesRepository>()
-        .setExerciseLearnt(widget.exerciseId, value);
+    await getIt<LearntMovementsRepository>()
+        .setMovementLearnt(widget.movementId, value);
   }
 
   @override

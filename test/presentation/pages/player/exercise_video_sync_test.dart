@@ -19,12 +19,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
 import 'package:pahlevani/domain/services/player_notification_service.dart';
@@ -35,7 +35,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import '../../../fakes/fake_audio_catalog_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_audio_player_service.dart';
 import '../../../fakes/fake_download_repository.dart';
 import '../../../fakes/fake_player_notification_service.dart';
@@ -145,8 +145,8 @@ void _registerFakes(DomainSnapshot snapshot,
   getIt.registerSingleton<PlayerNotificationService>(
       FakePlayerNotificationService());
   getIt.registerSingleton<AudioCatalogRepository>(FakeAudioCatalogRepository());
-  getIt.registerSingleton<LearntExercisesRepository>(
-      FakeLearntExercisesRepository());
+  getIt.registerSingleton<LearntMovementsRepository>(
+      FakeLearntMovementsRepository());
 }
 
 Widget _buildPage(DomainSnapshot snapshot) {
@@ -187,13 +187,13 @@ void main() {
     // audioAnchorMs=2000, videoAnchorMs=703 -> offset=-1297: the video must
     // wait until the audio is 1297 ms into the move — the real values from
     // the live test that first exposed a race here.
-    const exercise = Exercise(
+    const movement = Movement(
       id: 10,
       name: 'Video Ex',
       audioFileUrl: 'https://audio.mp3',
       repetitionsDefault: 1,
       audioAnchorMs: 2000,
-      media: ExerciseMedia(
+      media: MovementMedia(
         type: 'video',
         src: 'https://cdn.example.com/clip.mp4',
         videoAnchorMs: 703,
@@ -206,12 +206,12 @@ void main() {
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 10,
+              movementId: 10,
               position: 0,
               prescription: RepsPresc(1))
         ]
       },
-      exercisesById: {10: exercise},
+      movementsById: {10: movement},
     );
     late FakeAudioPlayerService audio;
     _registerFakes(snap, onAudioServiceCreated: (a) => audio = a);
@@ -259,13 +259,13 @@ void main() {
       (tester) async {
     // audioAnchorMs=500, videoAnchorMs=1200 -> offset=700 -> should seek to
     // 700ms before playing, never playing from position 0 first.
-    const exercise = Exercise(
+    const movement = Movement(
       id: 11,
       name: 'Video Ex 2',
       audioFileUrl: 'https://audio.mp3',
       repetitionsDefault: 1,
       audioAnchorMs: 500,
-      media: ExerciseMedia(
+      media: MovementMedia(
         type: 'video',
         src: 'https://cdn.example.com/clip2.mp4',
         videoAnchorMs: 1200,
@@ -278,12 +278,12 @@ void main() {
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 11,
+              movementId: 11,
               position: 0,
               prescription: RepsPresc(1))
         ]
       },
-      exercisesById: {11: exercise},
+      movementsById: {11: movement},
     );
     late FakeAudioPlayerService audio;
     _registerFakes(snap, onAudioServiceCreated: (a) => audio = a);
@@ -323,15 +323,15 @@ void main() {
 
   testWidgets(
       'sets mixWithOthers so the muted demo video does not steal Android '
-      'audio focus from the real exercise audio', (tester) async {
+      'audio focus from the real movement audio', (tester) async {
     // No anchors needed — this is about the video controller's own creation
     // options, unrelated to the seek/delay sync plan.
-    const exercise = Exercise(
+    const movement = Movement(
       id: 12,
       name: 'Video Ex 3',
       audioFileUrl: 'https://audio.mp3',
       repetitionsDefault: 1,
-      media: ExerciseMedia(
+      media: MovementMedia(
         type: 'video',
         src: 'https://cdn.example.com/clip3.mp4',
       ),
@@ -343,12 +343,12 @@ void main() {
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 12,
+              movementId: 12,
               position: 0,
               prescription: RepsPresc(1))
         ]
       },
-      exercisesById: {12: exercise},
+      movementsById: {12: movement},
     );
     _registerFakes(snap, onAudioServiceCreated: (_) {});
 
@@ -361,7 +361,7 @@ void main() {
         contains('setMixWithOthers:true'),
         reason: 'muting the video (setVolume(0)) does not release Android '
             'audio focus on its own — mixWithOthers must be set explicitly '
-            'so the real exercise audio is never ducked by the silent demo '
+            'so the real movement audio is never ducked by the silent demo '
             'video');
 
     addTearDown(() async {
@@ -374,13 +374,13 @@ void main() {
   group('Get ready', () {
     Future<FakeAudioPlayerService> open(WidgetTester tester,
         {required int audioAnchorMs, required int videoAnchorMs}) async {
-      final exercise = Exercise(
+      final movement = Movement(
         id: 10,
         name: 'Video Ex',
         audioFileUrl: 'https://audio.mp3',
         repetitionsDefault: 1,
         audioAnchorMs: audioAnchorMs,
-        media: ExerciseMedia(
+        media: MovementMedia(
           type: 'video',
           src: 'https://cdn.example.com/clip.mp4',
           videoAnchorMs: videoAnchorMs,
@@ -393,12 +393,12 @@ void main() {
             const TrainingItem(
                 id: 10001,
                 sessionId: 1,
-                exerciseId: 10,
+                movementId: 10,
                 position: 0,
                 prescription: RepsPresc(1))
           ]
         },
-        exercisesById: {10: exercise},
+        movementsById: {10: movement},
       );
       late FakeAudioPlayerService audio;
       _registerFakes(snap, onAudioServiceCreated: (a) => audio = a);

@@ -112,7 +112,7 @@ void main() {
           {
             'id': level.id,
             'position': position + 1,
-            'exercise_id': level.exerciseId,
+            'movement_id': level.movementId,
             'standards': level.standards,
             'growth_percent': 12,
             'regress_below_percent': 80,

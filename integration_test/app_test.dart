@@ -24,7 +24,7 @@ import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/auth_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/onboarding_repository.dart';
 import 'package:pahlevani/domain/repositories/tracking/training_history_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
@@ -54,7 +54,7 @@ import '../test/fakes/fake_audio_player_service.dart';
 import '../test/fakes/fake_auth_repository.dart';
 import '../test/fakes/fake_connectivity_service.dart';
 import '../test/fakes/fake_download_repository.dart';
-import '../test/fakes/fake_learnt_exercises_repository.dart';
+import '../test/fakes/fake_learnt_movements_repository.dart';
 import 'package:pahlevani/data/repositories_impl/open_session_store_impl.dart';
 import 'package:pahlevani/domain/services/usage_tracker.dart';
 import 'package:pahlevani/domain/usage/open_session.dart';
@@ -133,8 +133,8 @@ void main() {
         NoOpNotificationService());
     // The player reads the Learnt flags on open and records a completion to
     // training history at the end of a session.
-    getIt.registerLazySingleton<LearntExercisesRepository>(
-        () => FakeLearntExercisesRepository());
+    getIt.registerLazySingleton<LearntMovementsRepository>(
+        () => FakeLearntMovementsRepository());
     getIt.registerLazySingleton<TrainingHistoryRepository>(
         () => FakeTrainingHistoryRepository());
     // First open fetches the admin's onboarding cards.

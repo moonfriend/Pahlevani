@@ -4,7 +4,7 @@ import 'package:pahlevani/domain/entities/download/download_plan.dart';
 import 'package:pahlevani/presentation/bloc/download/session_download_plans.dart';
 
 import '../../../fakes/fake_audio_catalog_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_progression.dart';
 import '../../../fakes/fake_training_session_repository.dart';
 import '../../../fakes/ladder_seed.dart';
@@ -17,7 +17,7 @@ void main() {
         stored: FakeTrainingSessionRepository(buildLadderSnapshot()),
         ladders: FakeProgressionRepository([pushUpLadder]),
         runs: FakeSessionRunRepository(),
-        learnt: FakeLearntExercisesRepository(learntIds: {...learnt}),
+        learnt: FakeLearntMovementsRepository(learntIds: {...learnt}),
         enabled: true,
       ),
       audioCatalogRepository: FakeAudioCatalogRepository(),

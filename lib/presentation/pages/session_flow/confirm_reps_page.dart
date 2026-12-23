@@ -42,7 +42,7 @@ class _ConfirmRepsPageState extends State<ConfirmRepsPage> {
         .take(i + 1)
         .where((s) => s.progressionId == set.progressionId)
         .length;
-    return '${set.exerciseName} · set $number';
+    return '${set.movementName} · set $number';
   }
 
   @override

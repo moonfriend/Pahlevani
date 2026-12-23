@@ -6,7 +6,7 @@ import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/data/repositories_impl/dynamic_session_repository.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/session_run_repository.dart';
 import 'package:pahlevani/domain/repositories/tracking/training_history_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
@@ -28,7 +28,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_audio_player_service.dart';
 import '../../../fakes/fake_download_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_player_notification_service.dart';
 import '../../../fakes/fake_progression.dart';
 import '../../../fakes/fake_training_history_repository.dart';
@@ -45,7 +45,7 @@ class _Downloads extends FakeDownloadRepository {
 
 void main() {
   late FakeSessionRunRepository runs;
-  late FakeLearntExercisesRepository learnt;
+  late FakeLearntMovementsRepository learnt;
   late FakeTrainingHistoryRepository history;
   late FakeVideoPlayerPlatform video;
   late DynamicSessionRepository sessions;
@@ -54,7 +54,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
     runs = FakeSessionRunRepository();
-    learnt = FakeLearntExercisesRepository(learntIds: {201});
+    learnt = FakeLearntMovementsRepository(learntIds: {201});
     history = FakeTrainingHistoryRepository();
     video = FakeVideoPlayerPlatform();
     VideoPlayerPlatform.instance = video;
@@ -74,7 +74,7 @@ void main() {
           FakePlayerNotificationService())
       ..registerSingleton<TrainingHistoryRepository>(history)
       ..registerSingleton<AudioCatalogRepository>(FakeAudioCatalogRepository())
-      ..registerSingleton<LearntExercisesRepository>(learnt)
+      ..registerSingleton<LearntMovementsRepository>(learnt)
       ..registerSingleton<SessionRunRepository>(runs);
   });
   tearDown(() => getIt.reset());

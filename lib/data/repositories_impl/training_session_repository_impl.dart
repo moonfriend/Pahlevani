@@ -2,7 +2,6 @@ import 'package:pahlevani/core/utils/app_logger.dart';
 import 'package:pahlevani/data/datasources/training_session/training_session_local_database.dart';
 import 'package:pahlevani/data/datasources/training_session/training_session_local_datasource.dart';
 import 'package:pahlevani/data/datasources/training_session/training_session_remote_datasource.dart';
-import 'package:pahlevani/data/dtos/exercise_row.dart';
 import 'package:pahlevani/data/dtos/movement_info_row.dart';
 import 'package:pahlevani/data/dtos/movement_row.dart';
 import 'package:pahlevani/data/dtos/training_item_row.dart';
@@ -63,7 +62,6 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
   Future<DomainSnapshot> _fetchFromRemote() async {
     try {
       final sessionMaps = await remoteDataSource.fetchTrainingSessionsTable();
-      final exercisesMaps = await remoteDataSource.fetchExerciseTable();
       final sessionItemMaps =
           await remoteDataSource.fetchTrainingSessionItemTable();
       final movementMaps = await remoteDataSource.fetchMovementTable();
@@ -74,8 +72,6 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
             sessionMaps.map((e) => TrainingSessionRow.fromJson(e)).toList(),
         itemRows:
             sessionItemMaps.map((e) => TrainingItemRow.fromJson(e)).toList(),
-        exerciseRows:
-            exercisesMaps.map((e) => ExerciseRow.fromJson(e)).toList(),
         movementRows: movementMaps.map((e) => MovementRow.fromJson(e)).toList(),
         movementInfoRows:
             movementInfoMaps.map((e) => MovementInfoRow.fromJson(e)).toList(),
@@ -83,8 +79,8 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
 
       // Cache to Hive — movement data denormalized in by buildDomainSnapshot.
       try {
-        await localDatabase.saveExercises(
-          snap.exercisesById.values.map(HiveExercise.fromDomain).toList(),
+        await localDatabase.saveMovements(
+          snap.movementsById.values.map(HiveMovement.fromDomain).toList(),
         );
         await localDatabase.saveTrainingSessionItems(
           sessionItemMaps
@@ -123,13 +119,13 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
   }
 
   Future<DomainSnapshot> _buildSnapshotFromHive() async {
-    final hiveExercises = await localDatabase.getTracks();
+    final hiveMovements = await localDatabase.getTracks();
     final hiveItems = await localDatabase.getTrainingSessionItems();
     final hiveSessions = await localDatabase.getTrainingSessionBox();
 
     final snap = buildDomainSnapshotFromDomain(
       sessions: hiveSessions.values.map((s) => s.toDomain()).toList(),
-      exercises: hiveExercises.map((e) => e.toDomain()).toList(),
+      movements: hiveMovements.map((e) => e.toDomain()).toList(),
       items: hiveItems.map((i) => i.toDomain()).toList(),
     );
     _domainSnapshot = snap;
@@ -274,7 +270,7 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
           : 1;
       return {
         'training_session_id': owned.id,
-        'exercise_id': detail.item.exerciseId,
+        'movement_id': detail.item.movementId,
         'position': position,
         'reps_to_do': reps,
         'is_tracked': detail.item.isTracked,
@@ -290,9 +286,9 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
       _domainSnapshot!.sessionsById[owned.id] = owned;
       _domainSnapshot!.itemsBySessionId[owned.id] = itemRows
           .map((r) => TrainingItem(
-                id: owned.id * 10000 + (r['position'] as int),
+                id: unsavedItemId(r['position'] as int),
                 sessionId: owned.id,
-                exerciseId: r['exercise_id'] as int,
+                movementId: r['movement_id'] as int,
                 position: r['position'] as int,
                 prescription: RepsPresc(r['reps_to_do'] as int),
                 isTracked: r['is_tracked'] as bool? ?? false,
@@ -351,7 +347,7 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
           : 1;
       return HiveTrainingSessionItem(
         trainingSessionId: sessionId,
-        itemId: detail.item.exerciseId,
+        itemId: detail.item.movementId,
         position: position,
         repsToDo: reps,
         isTracked: detail.item.isTracked,

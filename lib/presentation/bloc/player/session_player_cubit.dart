@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pahlevani/core/utils/app_logger.dart';
 import 'package:pahlevani/domain/entities/audio/training_item_with_audio.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/entities/progression/ladder_set.dart';
@@ -13,7 +13,7 @@ import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
 import 'package:pahlevani/core/release_features.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
 import 'package:pahlevani/domain/services/player_notification_service.dart';
@@ -38,7 +38,7 @@ export 'package:pahlevani/presentation/bloc/player/session_player_state.dart';
 /// actually changes.
 class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   final MoveTimeline _timeline;
-  final LearntExercisesRepository _learntExercisesRepo;
+  final LearntMovementsRepository _learntMovementsRepo;
   final TrainingSession _trainingSession;
   final PlayerNotificationService _notification;
   final PlayerMode _mode;
@@ -53,7 +53,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   // prompt for moves I already know" is scoped to a single play-through; a
   // toggle made mid-session (via the ⓘ page) takes effect the next time this
   // session is opened, not retroactively for moves already in this run.
-  Set<int> _learntExerciseIds = {};
+  Set<int> _learntMovementIds = {};
 
   /// Reps confirmed in the Rep log during this run, by move index.
   final Map<int, int> _loggedReps = {};
@@ -104,7 +104,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
     required DownloadRepository downloadRepository,
     required TrainingSessionRepository sessionRepository,
     required AudioCatalogRepository audioCatalogRepository,
-    required LearntExercisesRepository learntExercisesRepository,
+    required LearntMovementsRepository learntMovementsRepository,
     required PlayerNotificationService notificationService,
     bool repLogging = ReleaseFeatures.repLogging,
     Random? random,
@@ -126,7 +126,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
           audioCatalogRepository: audioCatalogRepository,
           downloadRepository: downloadRepository,
         ),
-        _learntExercisesRepo = learntExercisesRepository,
+        _learntMovementsRepo = learntMovementsRepository,
         _notification = notificationService,
         super(const PlayerLoading()) {
     // The engine's own playing/paused events are deliberately never
@@ -151,10 +151,10 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
     return s is PlayerReady && s.waitingForGo;
   }
 
-  /// The full [Exercise] behind the move at [index] (for the info page +
+  /// The full [Movement] behind the move at [index] (for the info page +
   /// per-item length). Null if the index is out of range.
-  Exercise? exerciseAt(int index) => (index >= 0 && index < _itemDetails.length)
-      ? _itemDetails[index].exercise
+  Movement? movementAt(int index) => (index >= 0 && index < _itemDetails.length)
+      ? _itemDetails[index].movement
       : null;
 
   /// The full item list for the loaded session (item + exercise), for
@@ -189,8 +189,8 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
             if (_ladderLevels.containsKey(detail.item.progressionId))
               LadderSet(
                 index: i,
-                exerciseId: detail.exercise.id,
-                exerciseName: detail.exercise.name,
+                movementId: detail.movement.id,
+                movementName: detail.movement.name,
                 progressionId: detail.item.progressionId!,
                 levelId: _ladderLevels[detail.item.progressionId]!,
                 target: state.tracks[i].effectiveRepetitions,
@@ -199,12 +199,12 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
         ];
 
   bool _startsOnItsOwn(int index) {
-    final exercise = exerciseAt(index);
+    final movement = movementAt(index);
     return moveStartsOnItsOwn(
       mode: _mode,
-      isLearnt: exercise != null && _learntExerciseIds.contains(exercise.id),
-      hasLearningVideo: exercise?.hasLearningVideo ?? false,
-      isLadderSet: exercise != null && _itemDetails[index].item.isLadderSet,
+      isLearnt: movement != null && _learntMovementIds.contains(movement.id),
+      hasLearningVideo: movement?.hasLearningVideo ?? false,
+      isLadderSet: movement != null && _itemDetails[index].item.isLadderSet,
     );
   }
 
@@ -217,7 +217,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
 
     try {
       if (_mode == PlayerMode.learning) {
-        _learntExerciseIds = await _learntExercisesRepo.getLearntExerciseIds();
+        _learntMovementIds = await _learntMovementsRepo.getLearntMovementIds();
       }
       final queue = await _buildQueue(_trainingSession.id,
           useRemoteMedia: kIsWeb, withLearnItems: _mode == PlayerMode.learning);
@@ -236,7 +236,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
       final tracks = [for (final i in queue.items) i.track];
       for (final item in queue.items) {
         AppLogger.d('queue: "${item.track.title}" '
-            'audio=${item.source.exercise.audioFileUrl} '
+            'audio=${item.source.movement.audioFileUrl} '
             'files=${[for (final r in item.track.recordings) r.path]}');
       }
 
@@ -292,7 +292,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
     // The move being left ends now, before the learnt list is read.
     if (leaving != null) _endMove(leaving);
     if (_mode == PlayerMode.learning) {
-      _learntExerciseIds = await _learntExercisesRepo.getLearntExerciseIds();
+      _learntMovementIds = await _learntMovementsRepo.getLearntMovementIds();
     }
     if (isClosed) return;
     await _goTo(index, play: _startsOnItsOwn(index));
@@ -353,11 +353,11 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
     _leavingLearnItem = true;
     _endMove(skipped ? MoveEndReason.next : MoveEndReason.playedToEnd);
     try {
-      await _learntExercisesRepo.setExerciseLearnt(
-          _itemDetails[s.playingIndex].exercise.id, true);
+      await _learntMovementsRepo.setMovementLearnt(
+          _itemDetails[s.playingIndex].movement.id, true);
     } catch (e, st) {
       // It plays once more next time; the session must go on.
-      AppLogger.e('Could not mark the exercise learnt',
+      AppLogger.e('Could not mark the movement learnt',
           error: e, stackTrace: st);
     }
     if (isClosed || state != s) return;
@@ -657,7 +657,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
 
   void _beginMove(int index, TrainingItemWithAudio track,
       {required bool play, required bool waiting}) {
-    final movementId = exerciseAt(index)?.id ?? 0;
+    final movementId = movementAt(index)?.id ?? 0;
     _moves.begin(
       index: index,
       movementId: movementId,

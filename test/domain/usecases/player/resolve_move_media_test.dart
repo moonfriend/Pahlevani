@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/usecases/player/resolve_move_media.dart';
 
 import '../../../fakes/fake_download_repository.dart';
@@ -32,7 +32,7 @@ void main() {
       ..localImages['https://p.jpg'] = '/p.jpg';
 
     final (media, ready) = await resolve(
-        const ExerciseMedia(
+        const MovementMedia(
             type: 'video', src: 'https://v.mp4', poster: 'https://p.jpg'),
         useRemoteMedia: false);
 
@@ -43,7 +43,7 @@ void main() {
 
   test('a video not on the device keeps its URL and is not ready', () async {
     final (media, ready) = await resolve(
-        const ExerciseMedia(type: 'video', src: 'https://v.mp4'),
+        const MovementMedia(type: 'video', src: 'https://v.mp4'),
         useRemoteMedia: false);
 
     expect(media.src, 'https://v.mp4');
@@ -52,7 +52,7 @@ void main() {
 
   test('web streams: a remote video is ready', () async {
     final (_, ready) = await resolve(
-        const ExerciseMedia(type: 'video', src: 'https://v.mp4'),
+        const MovementMedia(type: 'video', src: 'https://v.mp4'),
         useRemoteMedia: true);
     expect(ready, isTrue);
   });
@@ -60,7 +60,7 @@ void main() {
   test('a downloaded photo resolves to its local file', () async {
     downloads.localImages['https://p.jpg'] = '/p.jpg';
     final (media, ready) = await resolve(
-        const ExerciseMedia(type: 'photo', src: 'https://p.jpg'),
+        const MovementMedia(type: 'photo', src: 'https://p.jpg'),
         useRemoteMedia: false);
     expect(media.src, '/p.jpg');
     expect(ready, isFalse);
@@ -68,7 +68,7 @@ void main() {
 
   test('no media stays as it is', () async {
     final (media, ready) =
-        await resolve(ExerciseMedia.none, useRemoteMedia: false);
+        await resolve(MovementMedia.none, useRemoteMedia: false);
     expect(media.type, 'none');
     expect(ready, isFalse);
   });

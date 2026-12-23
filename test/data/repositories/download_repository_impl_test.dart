@@ -6,8 +6,8 @@ import 'package:pahlevani/data/datasources/training_session/training_session_loc
 import 'package:pahlevani/data/media_cache/media_cache_paths.dart';
 import 'package:pahlevani/data/repositories_impl/download_repository_impl.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart'
-    show Exercise;
+import 'package:pahlevani/domain/entities/training_session/movement.dart'
+    show Movement;
 import 'package:pahlevani/presentation/pages/training_session/download_status.dart';
 
 import '../../fakes/test_seed_data.dart';
@@ -17,8 +17,8 @@ class MockLocalDataSource extends Mock
 
 // The cache's own naming function — tests pre-create exactly the paths the
 // impl looks for, without a copy of the naming logic that could drift.
-String _audioFilename(Exercise exercise) =>
-    mediaCacheFileName(exercise.audioFileUrl ?? '', DownloadFileKind.audio);
+String _audioFilename(Movement movement) =>
+    mediaCacheFileName(movement.audioFileUrl ?? '', DownloadFileKind.audio);
 
 void main() {
   late MockLocalDataSource mockDs;

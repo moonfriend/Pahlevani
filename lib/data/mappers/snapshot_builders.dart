@@ -1,11 +1,10 @@
-import 'package:pahlevani/data/dtos/exercise_row.dart';
 import 'package:pahlevani/data/dtos/movement_info_row.dart';
 import 'package:pahlevani/data/dtos/movement_row.dart';
 import 'package:pahlevani/data/dtos/training_item_row.dart';
 import 'package:pahlevani/data/dtos/training_session_row.dart';
 import 'package:pahlevani/data/mappers/row_to_domain.dart';
 import 'package:pahlevani/domain/entities/progression/progression.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:collection/collection.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
@@ -19,7 +18,7 @@ import '../../domain/entities/training_session/training_item.dart';
 class DomainSnapshot {
   final Map<int, TrainingSession> sessionsById;
   final Map<int, List<TrainingItem>> itemsBySessionId; // ordered
-  final Map<int, Exercise> exercisesById;
+  final Map<int, Movement> movementsById;
 
   /// Ladders and where this person stands on each; filled only by
   /// DynamicSessionRepository.
@@ -29,7 +28,7 @@ class DomainSnapshot {
   DomainSnapshot({
     required this.sessionsById,
     required this.itemsBySessionId,
-    required this.exercisesById,
+    required this.movementsById,
     this.laddersById = const {},
     this.ladderSteps = const {},
   });
@@ -43,23 +42,19 @@ class NullDomainSnapshot extends DomainSnapshot {
       : super(
           sessionsById: {},
           itemsBySessionId: {},
-          exercisesById: {},
+          movementsById: {},
         );
 }
 
 /// Build normalized domain maps from raw DB rows.
-/// [movementRows] is optional — pass an empty list before the movement
-/// table migration; the mapper falls back to fields still on the exercise row.
 DomainSnapshot buildDomainSnapshot({
   required List<TrainingSessionRow> sessionRows,
   required List<TrainingItemRow> itemRows,
-  required List<ExerciseRow> exerciseRows,
-  List<MovementRow> movementRows = const [],
+  required List<MovementRow> movementRows,
   List<MovementInfoRow> movementInfoRows = const [],
 }) {
   final sessionsById = {for (final s in sessionRows.map(mapSession)) s.id: s};
 
-  final movementsById = {for (final m in movementRows) m.id: m};
   final movementInfoById = {for (final m in movementInfoRows) m.movementId: m};
 
   final grouped = <int, List<TrainingItem>>{};
@@ -71,20 +66,15 @@ DomainSnapshot buildDomainSnapshot({
     list.sortBy<num>((i) => i.position);
   }
 
-  final exercisesById = {
-    for (final e in exerciseRows)
-      e.id: mapExercise(
-        e,
-        movement: e.movementId != null ? movementsById[e.movementId] : null,
-        movementInfo:
-            e.movementId != null ? movementInfoById[e.movementId] : null,
-      )
+  final movementsById = {
+    for (final m in movementRows)
+      m.id: mapMovement(m, info: movementInfoById[m.id])
   };
 
   return DomainSnapshot(
     sessionsById: sessionsById,
     itemsBySessionId: grouped,
-    exercisesById: exercisesById,
+    movementsById: movementsById,
   );
 }
 
@@ -94,10 +84,10 @@ DomainSnapshot buildDomainSnapshot({
 DomainSnapshot buildDomainSnapshotFromDomain({
   required List<TrainingSession> sessions,
   required List<TrainingItem> items,
-  required List<Exercise> exercises,
+  required List<Movement> movements,
 }) {
   final sessionsById = {for (final s in sessions) s.id: s};
-  final exercisesById = {for (final e in exercises) e.id: e};
+  final movementsById = {for (final e in movements) e.id: e};
 
   final grouped = <int, List<TrainingItem>>{};
   for (final item in items) {
@@ -110,7 +100,7 @@ DomainSnapshot buildDomainSnapshotFromDomain({
   return DomainSnapshot(
     sessionsById: sessionsById,
     itemsBySessionId: grouped,
-    exercisesById: exercisesById,
+    movementsById: movementsById,
   );
 }
 
@@ -123,12 +113,12 @@ SessionDetail buildSessionDetail(int sessionId, DomainSnapshot snap) {
   final items = snap.itemsBySessionId[sessionId] ?? const <TrainingItem>[];
   final details = <ItemDetail>[];
   for (final it in items) {
-    final ex = snap.exercisesById[it.exerciseId];
+    final ex = snap.movementsById[it.movementId];
     if (ex == null) {
       // You can choose to skip or throw; here we fail fast.
-      throw StateError('Exercise ${it.exerciseId} not found for item ${it.id}');
+      throw StateError('Movement ${it.movementId} not found for item ${it.id}');
     }
-    details.add(ItemDetail(item: it, exercise: ex));
+    details.add(ItemDetail(item: it, movement: ex));
   }
   return SessionDetail(session: session, items: details);
 }

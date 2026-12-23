@@ -5,12 +5,12 @@ import 'package:pahlevani/domain/usecases/progression/ladder_position.dart';
 
 const _ladder =
     Progression(id: 7, name: 'Push-up', goal: 'full push-up', levels: [
-  ProgressionLevel(id: 71, exerciseId: 101, standards: [
+  ProgressionLevel(id: 71, movementId: 101, standards: [
     [30, 30],
     [50, 50],
     [50, 50, 50],
   ]),
-  ProgressionLevel(id: 72, exerciseId: 102, standards: [
+  ProgressionLevel(id: 72, movementId: 102, standards: [
     [10, 10],
     [20, 20],
   ]),
@@ -30,7 +30,7 @@ SessionRun _run(int level, List<int> target, List<int> actual,
         for (var i = 0; i < target.length; i++)
           RunSet(
               position: i + 1,
-              exerciseId: 101,
+              movementId: 101,
               progressionId: ladder,
               targetReps: target[i],
               actualReps: actual[i]),
@@ -130,7 +130,7 @@ void main() {
 
   test('a trainer raised the first standard: growth goes on from her reps', () {
     const edited = Progression(id: 7, name: 'x', goal: 'y', levels: [
-      ProgressionLevel(id: 71, exerciseId: 101, standards: [
+      ProgressionLevel(id: 71, movementId: 101, standards: [
         [40, 40],
       ]),
     ]);

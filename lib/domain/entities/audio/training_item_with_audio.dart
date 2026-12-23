@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:pahlevani/domain/entities/audio/audio_clip.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 
 /// Represents an audio track with its basic properties
 class TrainingItemWithAudio extends Equatable {
@@ -15,7 +15,7 @@ class TrainingItemWithAudio extends Equatable {
 
   final String?
       imagePath; // legacy local asset path — kept for widgets that still use it
-  final ExerciseMedia media; // photo / video from the movement table
+  final MovementMedia media; // photo / video from the movement table
   final Duration? duration;
 
   /// Reps in the main recording — the move's default when the session item
@@ -35,14 +35,14 @@ class TrainingItemWithAudio extends Equatable {
     required this.title,
     this.recordings = const [],
     this.imagePath,
-    this.media = ExerciseMedia.none,
+    this.media = MovementMedia.none,
     this.duration,
     this.defaultRepetitions,
     this.userRepetitions,
     this.videoReady = false,
   });
 
-  TrainingItemWithAudio copyWith({ExerciseMedia? media, bool? videoReady}) =>
+  TrainingItemWithAudio copyWith({MovementMedia? media, bool? videoReady}) =>
       TrainingItemWithAudio(
         id: id,
         title: title,

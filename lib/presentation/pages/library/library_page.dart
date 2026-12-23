@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/kashi/kashi_assets.dart';
 import '../../../core/theme/kashi/kashi_colors.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
-import '../../../domain/entities/training_session/exercise.dart';
+import '../../../domain/entities/training_session/movement.dart';
 import '../../../domain/entities/training_session/training_session.dart';
 import '../../widgets/exercise_image_provider.dart';
 import '../../widgets/kashi/kashi_labels.dart';
@@ -35,8 +35,8 @@ class LibraryPage extends StatelessWidget {
     this.downloadedIds = const {},
   });
 
-  /// One exercise per move (see `libraryMoves`).
-  final List<Exercise> moves;
+  /// The moves to list (see `libraryMoves`).
+  final List<Movement> moves;
 
   /// Every session the user can see, including those not on Home; listed
   /// Home's first (in their slot order), then the rest by title.
@@ -204,7 +204,7 @@ class _MoveTile extends StatelessWidget {
       required this.thumbHeight,
       required this.starSize});
 
-  final Exercise move;
+  final Movement move;
   final int position;
 
   /// 108 on phones, taller on wider tiles.
@@ -311,7 +311,7 @@ class _VideoComingSoon extends StatelessWidget {
 class _Still extends StatelessWidget {
   const _Still({required this.move, required this.size});
 
-  final Exercise move;
+  final Movement move;
   final double size;
 
   @override

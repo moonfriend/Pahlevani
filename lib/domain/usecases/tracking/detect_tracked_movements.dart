@@ -11,11 +11,11 @@ List<TrackedMovementCount> detectTrackedMovements(List<ItemDetail> items) {
   final counts = <MovementKey, TrackedMovementCount>{};
   for (final detail in items) {
     if (!detail.item.isTracked) continue;
-    final key = MovementKey.of(detail.exercise);
+    final key = MovementKey.of(detail.movement);
     final reps = detail.item.prescription is RepsPresc
         ? (detail.item.prescription as RepsPresc).count
         : 1;
-    final displayName = detail.exercise.titleFa ?? detail.exercise.name;
+    final displayName = detail.movement.titleFa ?? detail.movement.name;
     final existing = counts[key];
     counts[key] = existing == null
         ? TrackedMovementCount(key: key, displayName: displayName, count: reps)
@@ -34,13 +34,13 @@ List<TrackedMovementCount> countLoggedMovements(
   for (final MapEntry(key: index, value: reps) in loggedReps.entries.toList()
     ..sort((a, b) => a.key.compareTo(b.key))) {
     if (index < 0 || index >= items.length) continue;
-    final exercise = items[index].exercise;
-    final key = MovementKey.of(exercise);
+    final movement = items[index].movement;
+    final key = MovementKey.of(movement);
     final existing = counts[key];
     counts[key] = existing == null
         ? TrackedMovementCount(
             key: key,
-            displayName: exercise.titleFa ?? exercise.name,
+            displayName: movement.titleFa ?? movement.name,
             count: reps)
         : existing.copyWith(count: existing.count + reps);
   }

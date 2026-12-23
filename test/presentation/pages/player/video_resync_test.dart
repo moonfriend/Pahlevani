@@ -17,12 +17,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
 import 'package:pahlevani/domain/services/player_notification_service.dart';
@@ -34,7 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import '../../../fakes/fake_audio_catalog_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_audio_player_service.dart';
 import '../../../fakes/fake_download_repository.dart';
 import '../../../fakes/fake_player_notification_service.dart';
@@ -126,8 +126,8 @@ void _registerFakes(DomainSnapshot snapshot,
   getIt.registerSingleton<PlayerNotificationService>(
       FakePlayerNotificationService());
   getIt.registerSingleton<AudioCatalogRepository>(FakeAudioCatalogRepository());
-  getIt.registerSingleton<LearntExercisesRepository>(
-      FakeLearntExercisesRepository());
+  getIt.registerSingleton<LearntMovementsRepository>(
+      FakeLearntMovementsRepository());
 }
 
 Widget _buildPage(DomainSnapshot snapshot) {
@@ -161,13 +161,13 @@ void main() {
 
   testWidgets('dragging the seek bar resyncs the already-playing video',
       (tester) async {
-    const exercise = Exercise(
+    const movement = Movement(
       id: 10,
       name: 'Video Ex',
       audioFileUrl: 'https://audio.mp3',
       repetitionsDefault: 1,
       media:
-          ExerciseMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4'),
+          MovementMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4'),
     );
     final snap = DomainSnapshot(
       sessionsById: {testSession1.id: testSession1},
@@ -176,12 +176,12 @@ void main() {
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 10,
+              movementId: 10,
               position: 0,
               prescription: RepsPresc(1))
         ]
       },
-      exercisesById: {10: exercise},
+      movementsById: {10: movement},
     );
     late FakeAudioPlayerService audio;
     _registerFakes(snap, onAudioServiceCreated: (a) => audio = a);
@@ -216,13 +216,13 @@ void main() {
   testWidgets(
       'a burst of resyncs (seek-bar drag) keeps one video seek in flight and '
       'applies only the latest', (tester) async {
-    const exercise = Exercise(
+    const movement = Movement(
       id: 10,
       name: 'Video Ex',
       audioFileUrl: 'https://audio.mp3',
       repetitionsDefault: 1,
       media:
-          ExerciseMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4'),
+          MovementMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4'),
     );
     final snap = DomainSnapshot(
       sessionsById: {testSession1.id: testSession1},
@@ -231,12 +231,12 @@ void main() {
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 10,
+              movementId: 10,
               position: 0,
               prescription: RepsPresc(1))
         ]
       },
-      exercisesById: {10: exercise},
+      movementsById: {10: movement},
     );
     late FakeAudioPlayerService audio;
     _registerFakes(snap, onAudioServiceCreated: (a) => audio = a);
@@ -282,13 +282,13 @@ void main() {
   });
 
   testWidgets('an audio loop realigns a drifted video (D4)', (tester) async {
-    const exercise = Exercise(
+    const movement = Movement(
       id: 10,
       name: 'Video Ex',
       audioFileUrl: 'https://audio.mp3',
       repetitionsDefault: 1,
       media:
-          ExerciseMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4'),
+          MovementMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4'),
     );
     final snap = DomainSnapshot(
       sessionsById: {testSession1.id: testSession1},
@@ -297,12 +297,12 @@ void main() {
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 10,
+              movementId: 10,
               position: 0,
               prescription: RepsPresc(3)) // the 8 s clip loops 3×
         ]
       },
-      exercisesById: {10: exercise},
+      movementsById: {10: movement},
     );
     late FakeAudioPlayerService audio;
     _registerFakes(snap, onAudioServiceCreated: (a) => audio = a);
@@ -338,13 +338,13 @@ void main() {
 
   testWidgets('pressing previous (restart) resyncs the video back to start',
       (tester) async {
-    const exercise = Exercise(
+    const movement = Movement(
       id: 10,
       name: 'Video Ex',
       audioFileUrl: 'https://audio.mp3',
       repetitionsDefault: 1,
       media:
-          ExerciseMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4'),
+          MovementMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4'),
     );
     final snap = DomainSnapshot(
       sessionsById: {testSession1.id: testSession1},
@@ -353,12 +353,12 @@ void main() {
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 10,
+              movementId: 10,
               position: 0,
               prescription: RepsPresc(1))
         ]
       },
-      exercisesById: {10: exercise},
+      movementsById: {10: movement},
     );
     late FakeAudioPlayerService audio;
     _registerFakes(snap, onAudioServiceCreated: (a) => audio = a);

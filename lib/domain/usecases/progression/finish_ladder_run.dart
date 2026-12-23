@@ -41,7 +41,7 @@ class FinishLadderRun {
           for (final (i, set) in sets.indexed)
             RunSet(
               position: set.index + 1,
-              exerciseId: set.exerciseId,
+              movementId: set.movementId,
               progressionId: set.progressionId,
               targetReps: set.target,
               actualReps: actual[i],

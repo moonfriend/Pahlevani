@@ -1,6 +1,6 @@
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
@@ -28,21 +28,21 @@ Future<Map<DownloadTier, DownloadPlan>> buildSessionDownloadPlans({
           tracks: tracks,
           morshedId: morshedId,
           tier: tier,
-          upcoming: nextLevelExercises(detail.items, snapshot)),
+          upcoming: nextLevelMovements(detail.items, snapshot)),
   };
 }
 
 /// The exercise each of the session's ladders moves to next, if any.
-List<Exercise> nextLevelExercises(
+List<Movement> nextLevelMovements(
     List<ItemDetail> items, DomainSnapshot snapshot) {
-  final exercises = <Exercise>[];
+  final movements = <Movement>[];
   for (final id in {for (final d in items) d.item.progressionId}) {
     final ladder = snapshot.laddersById[id];
     final step = snapshot.ladderSteps[id];
     if (ladder == null || step == null) continue;
     final next = ladder.levels.elementAtOrNull(step.levelIndex + 1);
-    final exercise = snapshot.exercisesById[next?.exerciseId];
-    if (exercise != null) exercises.add(exercise);
+    final movement = snapshot.movementsById[next?.movementId];
+    if (movement != null) movements.add(movement);
   }
-  return exercises;
+  return movements;
 }

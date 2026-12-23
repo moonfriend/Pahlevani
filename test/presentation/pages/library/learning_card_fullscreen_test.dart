@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/presentation/pages/library/learning_card_page.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_video_player_platform.dart';
 
 const _move = LearningMove(
-    exerciseId: 1, name: 'Shena', videoSrc: 'https://r2/learn.mp4');
+    movementId: 1, name: 'Shena', videoSrc: 'https://r2/learn.mp4');
 
 late FakeVideoPlayerPlatform _video;
 
@@ -51,8 +51,8 @@ final _fullscreen = find.byKey(const ValueKey('learning-card-fullscreen'));
 void main() {
   setUp(() async {
     await getIt.reset();
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
     _video = FakeVideoPlayerPlatform();
     VideoPlayerPlatform.instance = _video;
   });

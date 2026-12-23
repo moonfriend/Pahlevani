@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/session_assignment.dart';
@@ -19,7 +19,7 @@ import 'package:pahlevani/domain/entities/training_session/session_details.dart'
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/tracking/training_history_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
@@ -37,7 +37,7 @@ import 'package:pahlevani/presentation/pages/training_session/training_sessions_
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fakes/fake_audio_catalog_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_audio_player_service.dart';
 import '../../../fakes/fake_auth_repository.dart';
 import '../../../fakes/fake_connectivity_service.dart';
@@ -142,16 +142,16 @@ final _snapshot = DomainSnapshot(
       TrainingItem(
           id: 1,
           sessionId: 1,
-          exerciseId: 1,
+          movementId: 1,
           position: 0,
           prescription: RepsPresc(3)),
     ],
   },
-  exercisesById: {
-    1: const Exercise(
+  movementsById: {
+    1: const Movement(
         id: 1,
         name: 'Shena',
-        media: ExerciseMedia(type: 'photo', src: _photoUrl)),
+        media: MovementMedia(type: 'photo', src: _photoUrl)),
   },
 );
 
@@ -452,8 +452,8 @@ void main() {
     getIt.registerSingleton<DownloadRepository>(downloadsStub);
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
     getIt.registerFactory<AudioPlayerService>(() => FakeAudioPlayerService());
     getIt.registerSingleton<PlayerNotificationService>(
         FakePlayerNotificationService());

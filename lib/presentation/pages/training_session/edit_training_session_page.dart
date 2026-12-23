@@ -41,7 +41,7 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
     _difficulty = widget.trainingSession.difficulty;
     _repsMap = {
       for (final d in _items)
-        d.item.exerciseId: d.item.prescription is RepsPresc
+        d.item.movementId: d.item.prescription is RepsPresc
             ? (d.item.prescription as RepsPresc).count
             : 1,
     };
@@ -54,15 +54,15 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
     super.dispose();
   }
 
-  void _setReps(int exerciseId, int delta) {
+  void _setReps(int movementId, int delta) {
     setState(() {
-      final cur = _repsMap[exerciseId] ?? 1;
-      _repsMap[exerciseId] = (cur + delta).clamp(1, 99);
+      final cur = _repsMap[movementId] ?? 1;
+      _repsMap[movementId] = (cur + delta).clamp(1, 99);
     });
   }
 
-  void _resetReps(int exerciseId, int defaultReps) {
-    setState(() => _repsMap[exerciseId] = defaultReps);
+  void _resetReps(int movementId, int defaultReps) {
+    setState(() => _repsMap[movementId] = defaultReps);
   }
 
   void _reorder(int oldIndex, int newIndex) {
@@ -78,17 +78,17 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
     final updatedItems = _items.asMap().entries.map((e) {
       final pos = e.key;
       final d = e.value;
-      final reps = _repsMap[d.item.exerciseId] ?? 1;
+      final reps = _repsMap[d.item.movementId] ?? 1;
       return ItemDetail(
         item: TrainingItem(
-          id: widget.trainingSession.id * 10000 + pos,
+          id: unsavedItemId(pos),
           sessionId: widget.trainingSession.id,
-          exerciseId: d.item.exerciseId,
+          movementId: d.item.movementId,
           position: pos,
           prescription: RepsPresc(reps),
           isTracked: d.item.isTracked,
         ),
-        exercise: d.exercise,
+        movement: d.movement,
       );
     }).toList();
 
@@ -277,9 +277,9 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
                   buildDefaultDragHandles: false,
                   itemBuilder: (context, i) {
                     final detail = _items[i];
-                    final ex = detail.exercise;
-                    final exerciseId = ex.id;
-                    final reps = _repsMap[exerciseId] ?? 1;
+                    final ex = detail.movement;
+                    final movementId = ex.id;
+                    final reps = _repsMap[movementId] ?? 1;
                     final defaultReps = ex.repetitionsDefault;
                     final isCustom = reps != defaultReps;
                     final stepFg =
@@ -288,7 +288,7 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
                         isCustom ? colors.repCustomBg : colors.repDefaultBg;
 
                     return Container(
-                      key: ValueKey('ex-$exerciseId-$i'),
+                      key: ValueKey('ex-$movementId-$i'),
                       height: 68,
                       margin: const EdgeInsets.only(bottom: 8),
                       decoration: BoxDecoration(
@@ -333,13 +333,6 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
                                     textDirection: TextDirection.rtl),
                               ],
                             ]),
-                            if (ex.gloss != null)
-                              Text(ex.gloss!,
-                                  style: TextStyle(
-                                      fontFamily: PFonts.ui,
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 11.5,
-                                      color: colors.onFaint)),
                           ],
                         )),
                         const SizedBox(width: 8),
@@ -353,10 +346,10 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
                             _StepBtn(
                                 label: '−',
                                 color: stepFg,
-                                onTap: () => _setReps(exerciseId, -1)),
+                                onTap: () => _setReps(movementId, -1)),
                             GestureDetector(
                               onTap: isCustom
-                                  ? () => _resetReps(exerciseId, defaultReps)
+                                  ? () => _resetReps(movementId, defaultReps)
                                   : null,
                               child: SizedBox(
                                 width: 34,
@@ -370,7 +363,7 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
                             _StepBtn(
                                 label: '+',
                                 color: stepFg,
-                                onTap: () => _setReps(exerciseId, 1)),
+                                onTap: () => _setReps(movementId, 1)),
                           ]),
                         ),
                         const SizedBox(width: 8),
@@ -394,7 +387,7 @@ class _EditTrainingSessionPageState extends State<EditTrainingSessionPage> {
                           style: TextStyle(
                               color: colors.repDefault,
                               fontWeight: FontWeight.w700)),
-                      const TextSpan(text: 'reps are the exercise default · '),
+                      const TextSpan(text: 'reps are the movement default · '),
                       TextSpan(
                           text: 'orange ',
                           style: TextStyle(

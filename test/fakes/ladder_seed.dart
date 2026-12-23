@@ -1,7 +1,7 @@
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/progression/progression.dart';
 import 'package:pahlevani/domain/entities/progression/session_run.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
@@ -9,24 +9,24 @@ import 'package:pahlevani/domain/entities/training_session/training_session.dart
 /// "My first push-up": warm-up, Learn, then three sets with other moves in
 /// between, on a ladder whose first standard has only two sets.
 
-const wallPushUp = Exercise(
+const wallPushUp = Movement(
     id: 201,
     name: 'Wall push-up',
     audioFileUrl: 'https://example.com/wall.mp3',
     repetitionsDefault: 1,
     videoUrl: 'https://example.com/wall-learn.mp4');
-const inclinePushUp = Exercise(
+const inclinePushUp = Movement(
     id: 202,
     name: 'Incline push-up',
     audioFileUrl: 'https://example.com/incline.mp3',
     repetitionsDefault: 1,
     videoUrl: 'https://example.com/incline-learn.mp4');
-const warmUp = Exercise(
+const warmUp = Movement(
     id: 203,
     name: 'Warm-up',
     audioFileUrl: 'https://example.com/warm.mp3',
     repetitionsDefault: 1);
-const neckWork = Exercise(
+const neckWork = Movement(
     id: 204,
     name: 'Neck work',
     audioFileUrl: 'https://example.com/neck.mp3',
@@ -34,12 +34,12 @@ const neckWork = Exercise(
 
 const pushUpLadder =
     Progression(id: 7, name: 'First push-up', goal: 'full push-up', levels: [
-  ProgressionLevel(id: 71, exerciseId: 201, standards: [
+  ProgressionLevel(id: 71, movementId: 201, standards: [
     [30, 30],
     [50, 50],
     [50, 50, 50],
   ]),
-  ProgressionLevel(id: 72, exerciseId: 202, standards: [
+  ProgressionLevel(id: 72, movementId: 202, standards: [
     [10, 10],
     [20, 20],
   ]),
@@ -48,12 +48,12 @@ const pushUpLadder =
 final pushUpSession = TrainingSession(
     id: 5, title: 'My first push-up', description: '', difficulty: 1);
 
-TrainingItem _item(int position, int exerciseId,
+TrainingItem _item(int position, int movementId,
         {TrainingItemKind kind = TrainingItemKind.exercise, int? ladder}) =>
     TrainingItem(
         id: 50000 + position,
         sessionId: 5,
-        exerciseId: exerciseId,
+        movementId: movementId,
         position: position,
         prescription: const RepsPresc(2),
         kind: kind,
@@ -71,7 +71,7 @@ DomainSnapshot buildLadderSnapshot() => DomainSnapshot(
           _item(6, 201, ladder: 7),
         ],
       },
-      exercisesById: {
+      movementsById: {
         201: wallPushUp,
         202: inclinePushUp,
         203: warmUp,
@@ -90,7 +90,7 @@ SessionRun ladderRun(List<int> target, List<int> actual,
         for (var i = 0; i < target.length; i++)
           RunSet(
               position: i + 1,
-              exerciseId: 201,
+              movementId: 201,
               progressionId: 7,
               targetReps: target[i],
               actualReps: actual[i]),

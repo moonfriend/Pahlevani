@@ -1,5 +1,5 @@
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
@@ -23,7 +23,7 @@ final testSession2 = TrainingSession(
 
 // ── Exercises ─────────────────────────────────────────────────────────────────
 
-const testExercise1 = Exercise(
+const testExercise1 = Movement(
   id: 101,
   name: 'Shena',
   audioFileUrl: 'https://example.com/shena.mp3',
@@ -33,7 +33,7 @@ const testExercise1 = Exercise(
   videoUrl: 'https://example.com/shena-learn.mp4',
 );
 
-const testExercise2 = Exercise(
+const testExercise2 = Movement(
   id: 102,
   name: 'Kabbadeh',
   audioFileUrl: 'https://example.com/kabbadeh.mp3',
@@ -42,7 +42,7 @@ const testExercise2 = Exercise(
   videoUrl: 'https://example.com/kabbadeh-learn.mp4',
 );
 
-const testExercise3 = Exercise(
+const testExercise3 = Movement(
   id: 103,
   name: 'Charkh',
   audioFileUrl: 'https://example.com/charkh.mp3',
@@ -54,28 +54,28 @@ const testExercise3 = Exercise(
 const testItem1 = TrainingItem(
   id: 10001,
   sessionId: 1,
-  exerciseId: 101,
+  movementId: 101,
   position: 1,
   prescription: RepsPresc(3),
 );
 const testItem2 = TrainingItem(
   id: 10002,
   sessionId: 1,
-  exerciseId: 102,
+  movementId: 102,
   position: 2,
   prescription: RepsPresc(1),
 );
 const testItem3 = TrainingItem(
   id: 20001,
   sessionId: 2,
-  exerciseId: 102,
+  movementId: 102,
   position: 1,
   prescription: RepsPresc(2),
 );
 const testItem4 = TrainingItem(
   id: 20002,
   sessionId: 2,
-  exerciseId: 103,
+  movementId: 103,
   position: 2,
   prescription: RepsPresc(2),
 );
@@ -91,7 +91,7 @@ DomainSnapshot buildTestSnapshot() => DomainSnapshot(
         1: [testItem1, testItem2],
         2: [testItem3, testItem4],
       },
-      exercisesById: {
+      movementsById: {
         101: testExercise1,
         102: testExercise2,
         103: testExercise3,

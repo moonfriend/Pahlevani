@@ -3,7 +3,7 @@ import 'package:pahlevani/data/repositories_impl/dynamic_session_repository.dart
 import 'package:pahlevani/domain/entities/progression/ladder_set.dart';
 import 'package:pahlevani/domain/usecases/progression/finish_ladder_run.dart';
 
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_progression.dart';
 import '../../../fakes/fake_training_session_repository.dart';
 import '../../../fakes/ladder_seed.dart';
@@ -14,7 +14,7 @@ void main() {
     stored: FakeTrainingSessionRepository(buildLadderSnapshot()),
     ladders: FakeProgressionRepository([pushUpLadder]),
     runs: runs,
-    learnt: FakeLearntExercisesRepository(),
+    learnt: FakeLearntMovementsRepository(),
     enabled: true,
   );
   final finish = FinishLadderRun(sessions: sessions, runs: runs);
@@ -26,8 +26,8 @@ void main() {
   test('builds the run from the confirmed reps', () {
     LadderSet set(int index) => LadderSet(
         index: index,
-        exerciseId: 201,
-        exerciseName: 'Wall push-up',
+        movementId: 201,
+        movementName: 'Wall push-up',
         progressionId: 7,
         levelId: 71,
         target: 30,

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/release_features.dart';
 import '../../../core/theme/kashi/kashi_colors.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
-import '../../../domain/entities/training_session/exercise.dart';
+import '../../../domain/entities/training_session/movement.dart';
 import '../../layout/kashi_layout.dart';
 import '../../widgets/exercise_image_provider.dart';
 import '../../widgets/kashi/kashi_action_button.dart';
@@ -25,7 +25,7 @@ import '../../widgets/usage/tap_probe_ids.dart';
 /// moves or from a session's real move.
 class LearningMove {
   const LearningMove({
-    this.exerciseId,
+    this.movementId,
     required this.name,
     this.nameFa,
     this.minutes,
@@ -59,9 +59,9 @@ class LearningMove {
   /// video is offered beside it when [followAlongReady] (it can play: on the
   /// device, or streamed on the web — see `ResolveMoveMedia`). [target] is
   /// set for a counted move.
-  factory LearningMove.fromExercise(
-    Exercise exercise, {
-    required ExerciseMedia media,
+  factory LearningMove.fromMovement(
+    Movement movement, {
+    required MovementMedia media,
     required String? learningVideoSrc,
     bool followAlongReady = false,
     int? target,
@@ -74,15 +74,15 @@ class LearningMove {
       _ => null,
     };
     return LearningMove(
-      exerciseId: exercise.id,
-      name: exercise.name,
-      nameFa: exercise.titleFa,
+      movementId: movement.id,
+      name: movement.name,
+      nameFa: movement.titleFa,
       minutes: minutes,
       target: target,
-      description: exercise.description,
-      steps: exercise.steps,
-      cues: exercise.cues,
-      variations: exercise.variations,
+      description: movement.description,
+      steps: movement.steps,
+      cues: movement.cues,
+      variations: movement.variations,
       photo: (still == null || still.isEmpty)
           ? null
           : ExerciseImageProvider(still),
@@ -95,13 +95,13 @@ class LearningMove {
               : null,
       // Whether the move has a learning video at all — not whether it can
       // play right now (it may simply not be downloaded yet).
-      videoComingSoon: exercise.videoUrl?.isEmpty ?? true,
+      videoComingSoon: movement.videoUrl?.isEmpty ?? true,
     );
   }
 
   /// The session exercise this card is for; null for placeholder Library
   /// samples. When set, the card offers the "Learnt" switch.
-  final int? exerciseId;
+  final int? movementId;
   final String name;
   final String? nameFa;
   final int? minutes;
@@ -249,7 +249,7 @@ class _LearningCardPageState extends State<LearningCardPage> {
     super.initState();
     if (_videoOpen) {
       context.usage.track(LearningCardVideoPlayed(
-          movementId: _move.exerciseId ?? 0, video: CardVideo.learning));
+          movementId: _move.movementId ?? 0, video: CardVideo.learning));
     }
   }
 
@@ -270,7 +270,7 @@ class _LearningCardPageState extends State<LearningCardPage> {
   }
 
   /// The move's id for the study (0 for the design-preview samples).
-  int get _movementId => _move.exerciseId ?? 0;
+  int get _movementId => _move.movementId ?? 0;
 
   void _playLearningVideo() {
     context.usage.track(LearningCardVideoPlayed(
@@ -440,8 +440,8 @@ class _LearningCardPageState extends State<LearningCardPage> {
   /// switched on or off wherever the card opens (Library, preview, How to,
   /// Learning mode).
   Widget? get _learntToggle {
-    final id = _move.exerciseId;
-    return id == null ? null : LearntToggle(exerciseId: id);
+    final id = _move.movementId;
+    return id == null ? null : LearntToggle(movementId: id);
   }
 
   Widget _wideCard(KashiColors colors) {

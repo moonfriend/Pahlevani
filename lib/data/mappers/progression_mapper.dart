@@ -1,3 +1,4 @@
+import 'package:pahlevani/data/mappers/movement_id.dart';
 import 'package:pahlevani/domain/entities/progression/progression.dart';
 import 'package:pahlevani/domain/entities/progression/session_run.dart';
 
@@ -17,7 +18,7 @@ Progression progressionFromRow(Map<String, dynamic> row) {
       for (final l in levels)
         ProgressionLevel(
           id: (l['id'] as num).toInt(),
-          exerciseId: (l['exercise_id'] as num).toInt(),
+          movementId: movementIdOf(l),
           standards: [
             for (final standard in l['standards'] as List)
               [for (final reps in standard as List) (reps as num).toInt()]
@@ -48,7 +49,7 @@ Map<String, dynamic> runToJson(SessionRun run) => {
         for (final s in run.sets)
           {
             'position': s.position,
-            'exercise_id': s.exerciseId,
+            'movement_id': s.movementId,
             'progression_id': s.progressionId,
             'target_reps': s.targetReps,
             'actual_reps': s.actualReps,
@@ -83,7 +84,7 @@ SessionRun _run(
         for (final s in sets.cast<Map<String, dynamic>>())
           RunSet(
             position: (s['position'] as num).toInt(),
-            exerciseId: (s['exercise_id'] as num).toInt(),
+            movementId: movementIdOf(s),
             progressionId: (s['progression_id'] as num?)?.toInt(),
             targetReps: (s['target_reps'] as num).toInt(),
             actualReps: (s['actual_reps'] as num).toInt(),

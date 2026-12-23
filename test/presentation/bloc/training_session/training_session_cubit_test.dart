@@ -5,7 +5,7 @@ import 'package:pahlevani/domain/entities/download/download_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/session_assignment.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
@@ -42,7 +42,7 @@ class _SpyRepository implements TrainingSessionRepository {
     _snapshot = DomainSnapshot(
       sessionsById: {..._snapshot.sessionsById, saved.id: saved},
       itemsBySessionId: {..._snapshot.itemsBySessionId},
-      exercisesById: {..._snapshot.exercisesById},
+      movementsById: {..._snapshot.movementsById},
     );
     return saved;
   }
@@ -58,7 +58,7 @@ class _SpyRepository implements TrainingSessionRepository {
     _snapshot = DomainSnapshot(
       sessionsById: updated,
       itemsBySessionId: {..._snapshot.itemsBySessionId}..remove(sessionId),
-      exercisesById: {..._snapshot.exercisesById},
+      movementsById: {..._snapshot.movementsById},
     );
   }
 
@@ -165,7 +165,7 @@ TrainingSession _session(int id) => TrainingSession(
 DomainSnapshot _snapshotWith(List<TrainingSession> sessions) => DomainSnapshot(
       sessionsById: {for (final s in sessions) s.id: s},
       itemsBySessionId: {},
-      exercisesById: {},
+      movementsById: {},
     );
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -248,7 +248,7 @@ void main() {
       final repo = _SpyRepository(DomainSnapshot(
         sessionsById: {session.id: session},
         itemsBySessionId: {},
-        exercisesById: {},
+        movementsById: {},
       ));
       final cubit = _makeCubit(repo);
       addTearDown(cubit.close);
@@ -315,18 +315,18 @@ void main() {
             const TrainingItem(
                 id: 10001,
                 sessionId: 1,
-                exerciseId: 1,
+                movementId: 1,
                 position: 0,
                 prescription: RepsPresc(5)),
             const TrainingItem(
                 id: 10002,
                 sessionId: 1,
-                exerciseId: 2,
+                movementId: 2,
                 position: 1,
                 prescription: RepsPresc(5)),
           ],
         },
-        exercisesById: {},
+        movementsById: {},
       );
       final repo = _SpyRepository(snapshot);
       final cubit = _makeCubit(repo);
@@ -387,13 +387,13 @@ void main() {
   group('buildTrainingSessionsUiModel() — duration estimate', () {
     test(
         'resolves duration through the chosen Morshed\'s recording, not the '
-        'raw exercise fields (regression: previously ignored the audio '
+        'raw movement fields (regression: previously ignored the audio '
         'catalog entirely, wildly overestimating once a recording\'s real '
-        'rep count diverged from the exercise\'s own stale legacy fields)',
+        'rep count diverged from the movement\'s own stale legacy fields)',
         () async {
       const movementTypeId = 5;
       const chosenMorshedId = 2;
-      const exercise = Exercise(
+      const movement = Movement(
         id: 1,
         name: 'Shena Shalaghi',
         // Stale legacy values, as if never updated since the old
@@ -419,14 +419,14 @@ void main() {
             const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 1,
+              movementId: 1,
               position: 0,
               // The trainer's corrected count, matching the real recording.
               prescription: RepsPresc(50),
             ),
           ],
         },
-        exercisesById: {1: exercise},
+        movementsById: {1: movement},
       );
       final repo = _SpyRepository(snapshot);
       final cubit = _makeCubit(
@@ -449,7 +449,7 @@ void main() {
     test('refreshAudioSelection() re-resolves after the Morshed changes',
         () async {
       const movementTypeId = 5;
-      const exercise = Exercise(
+      const movement = Movement(
         id: 1,
         name: 'Shena Shalaghi',
         durationSeconds: 100,
@@ -480,13 +480,13 @@ void main() {
             const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 1,
+              movementId: 1,
               position: 0,
               prescription: RepsPresc(50),
             ),
           ],
         },
-        exercisesById: {1: exercise},
+        movementsById: {1: movement},
       );
       final repo = _SpyRepository(snapshot);
       final audioRepo = FakeAudioCatalogRepository(
@@ -512,8 +512,8 @@ void main() {
 
     test('moveDurationSeconds() estimates one move the same way', () async {
       const movementTypeId = 5;
-      const exercise =
-          Exercise(id: 1, name: 'Shena', movementTypeId: movementTypeId);
+      const movement =
+          Movement(id: 1, name: 'Shena', movementTypeId: movementTypeId);
       const track = MovementAudioTrack(
         id: 1,
         movementTypeId: movementTypeId,
@@ -525,13 +525,13 @@ void main() {
       const counted = TrainingItem(
           id: 10001,
           sessionId: 1,
-          exerciseId: 1,
+          movementId: 1,
           position: 0,
           prescription: RepsPresc(50));
       const unknown = TrainingItem(
           id: 10002,
           sessionId: 1,
-          exerciseId: 99, // not in the snapshot
+          movementId: 99, // not in the snapshot
           position: 1,
           prescription: RepsPresc(3));
       final repo = _SpyRepository(DomainSnapshot(
@@ -539,7 +539,7 @@ void main() {
         itemsBySessionId: {
           1: [counted, unknown]
         },
-        exercisesById: {1: exercise},
+        movementsById: {1: movement},
       ));
       final cubit = _makeCubit(repo,
           audioCatalogRepo: FakeAudioCatalogRepository(
@@ -552,14 +552,13 @@ void main() {
           reason: '100s / 25 reps * 50 reps');
       expect(cubit.moveDurationSeconds(unknown), isNull);
     });
-    test('libraryMoves lists every loaded move once, by name', () async {
+    test('libraryMoves lists every loaded move, by name', () async {
       final repo = _SpyRepository(DomainSnapshot(
         sessionsById: {1: _session(1)},
         itemsBySessionId: const {},
-        exercisesById: const {
-          1: Exercise(id: 1, movementId: 4, name: 'Shena', description: 'd'),
-          2: Exercise(id: 2, movementId: 4, name: 'Shena', description: 'd'),
-          3: Exercise(id: 3, movementId: 1, name: 'Charkh', description: 'd'),
+        movementsById: const {
+          1: Movement(id: 1, name: 'Shena', description: 'd'),
+          3: Movement(id: 3, name: 'Charkh', description: 'd'),
         },
       ));
       final cubit = _makeCubit(repo);
@@ -575,7 +574,7 @@ void main() {
       final repo = _SpyRepository(DomainSnapshot(
           sessionsById: const {},
           itemsBySessionId: const {},
-          exercisesById: const {}));
+          movementsById: const {}));
       final cubit = _makeCubit(repo);
       addTearDown(cubit.close);
       await cubit.initialize();
@@ -584,7 +583,7 @@ void main() {
       repo.serverSnapshot = DomainSnapshot(
           sessionsById: {1: _session(1)},
           itemsBySessionId: const {},
-          exercisesById: const {});
+          movementsById: const {});
       await cubit.resync();
 
       expect(homeSessionCount(cubit), 1);

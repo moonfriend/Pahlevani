@@ -11,7 +11,7 @@ import '../../usage/app_routes.dart';
 import '../../../domain/entities/usage/usage_event.dart';
 import '../../usage/usage_scope.dart';
 
-/// Exercise-demonstration videos are timed (their "sarzarb"/beat anchors)
+/// Movement-demonstration videos are timed (their "sarzarb"/beat anchors)
 /// against this specific performer's recordings — hardcoded on purpose
 /// rather than a DB flag, since a proper per-Morshed video sync is planned
 /// to replace this whole check later (backlog: hardcoded reference Morshed).
@@ -57,7 +57,7 @@ Future<void> _showVideoSyncWarning(BuildContext context, Morshed morshed) =>
       builder: (ctx) => AlertDialog(
         title: const Text('Video sync heads-up'),
         content: Text(
-          'Exercise videos are timed to $kVideoReferenceMorshedName\'s '
+          'Movement videos are timed to $kVideoReferenceMorshedName\'s '
           'rhythm. With ${morshed.name} selected, video and audio may drift '
           'out of sync during playback.',
         ),

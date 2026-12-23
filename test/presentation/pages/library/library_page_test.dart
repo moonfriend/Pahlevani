@@ -2,35 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/presentation/pages/home/home_page.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/presentation/pages/library/learning_card_page.dart';
 import 'package:pahlevani/presentation/pages/library/library_page.dart';
 import 'package:pahlevani/presentation/widgets/player/learnt_toggle.dart';
 
 import '../../../fakes/fake_download_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 
 const _moves = [
-  Exercise(
-      id: 1,
-      movementId: 1,
-      name: 'Vorod',
-      titleFa: 'ورود',
-      description: 'Entering the gowd.'),
-  Exercise(
+  Movement(
+      id: 1, name: 'Vorod', titleFa: 'ورود', description: 'Entering the gowd.'),
+  Movement(
       id: 2,
-      movementId: 4,
       name: 'Shena Sar Navazi',
       titleFa: 'شنا',
       description: 'A wave-like press on the board.'),
-  Exercise(id: 3, movementId: 5, name: 'Meel Giri'),
-  Exercise(id: 4, movementId: 6, name: 'Charkh'),
-  Exercise(id: 5, movementId: 7, name: 'Sang'),
-  Exercise(id: 6, movementId: 8, name: 'Pa Zadan'),
+  Movement(id: 3, name: 'Meel Giri'),
+  Movement(id: 4, name: 'Charkh'),
+  Movement(id: 5, name: 'Sang'),
+  Movement(id: 6, name: 'Pa Zadan'),
 ];
 
 HomeSession _session(int id, String title, {int? slot}) => (
@@ -56,7 +51,7 @@ final _menus = <TrainingSession>[];
 Future<void> _pump(WidgetTester tester,
     {Size size = const Size(360, 740),
     ThemeData? theme,
-    List<Exercise> moves = _moves}) async {
+    List<Movement> moves = _moves}) async {
   _opened.clear();
   _menus.clear();
   // tester.view, so MediaQuery (and the layout) see this size.
@@ -78,8 +73,8 @@ void main() {
   setUp(() async {
     await getIt.reset();
     getIt
-      ..registerSingleton<LearntExercisesRepository>(
-          FakeLearntExercisesRepository())
+      ..registerSingleton<LearntMovementsRepository>(
+          FakeLearntMovementsRepository())
       ..registerSingleton<DownloadRepository>(FakeDownloadRepository());
   });
   tearDown(getIt.reset);
@@ -112,9 +107,8 @@ void main() {
   testWidgets('a move without a learning video says so on its thumbnail',
       (tester) async {
     await _pump(tester, size: const Size(360, 2000), moves: const [
-      Exercise(
-          id: 1, movementId: 1, name: 'Vorod', videoUrl: 'https://x/v.mp4'),
-      Exercise(id: 2, movementId: 2, name: 'Charkh', description: 'Spin.'),
+      Movement(id: 1, name: 'Vorod', videoUrl: 'https://x/v.mp4'),
+      Movement(id: 2, name: 'Charkh', description: 'Spin.'),
     ]);
     expect(find.text('VIDEO COMING SOON'), findsOneWidget);
     final label = tester.getRect(find.text('VIDEO COMING SOON'));

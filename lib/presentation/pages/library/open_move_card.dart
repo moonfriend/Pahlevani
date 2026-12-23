@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import '../../../core/di/dependency_injection.dart';
-import '../../../domain/entities/training_session/exercise.dart';
+import '../../../domain/entities/training_session/movement.dart';
 import '../../../domain/repositories/download_repository.dart';
 import '../../../domain/usecases/player/resolve_learning_video.dart';
 import '../../../domain/usecases/player/resolve_move_media.dart';
@@ -18,19 +18,19 @@ import '../../usage/usage_scope.dart';
 /// [target] and [minutes] are session details: the reps of a counted move
 /// and its estimated length; the Library has neither. [hint] is the line
 /// above the card (a session's [learnFirstHint]).
-Future<void> openMoveCard(BuildContext context, Exercise exercise,
+Future<void> openMoveCard(BuildContext context, Movement movement,
     {required CardSource from, int? target, int? minutes, String? hint}) async {
-  context.usage.track(LearningCardOpened(movementId: exercise.id, from: from));
+  context.usage.track(LearningCardOpened(movementId: movement.id, from: from));
   final downloads = getIt<DownloadRepository>();
   final (media, followAlongReady) =
-      await ResolveMoveMedia(downloads)(exercise.media, useRemoteMedia: kIsWeb);
-  final learningVideo = await ResolveLearningVideo(downloads)(exercise.videoUrl,
+      await ResolveMoveMedia(downloads)(movement.media, useRemoteMedia: kIsWeb);
+  final learningVideo = await ResolveLearningVideo(downloads)(movement.videoUrl,
       useRemoteMedia: kIsWeb);
   if (!context.mounted) return;
   await showLearningCard(
     context,
-    LearningMove.fromExercise(
-      exercise,
+    LearningMove.fromMovement(
+      movement,
       media: media,
       learningVideoSrc: learningVideo,
       followAlongReady: followAlongReady,

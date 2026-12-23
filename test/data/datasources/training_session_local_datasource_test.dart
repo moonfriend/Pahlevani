@@ -104,8 +104,8 @@ void main() {
   // ── Stub table methods ─────────────────────────────────────────────────────
 
   group('stub table methods return empty lists', () {
-    test('getExerciseTable returns []', () async {
-      expect(await ds.getExerciseTable(), isEmpty);
+    test('getMovementTable returns []', () async {
+      expect(await ds.getMovementTable(), isEmpty);
     });
 
     test('getTrainingSessionsTable returns []', () async {

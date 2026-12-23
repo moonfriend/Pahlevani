@@ -1,9 +1,10 @@
 import 'dart:convert';
 
 import 'package:hive/hive.dart';
+import 'package:pahlevani/data/mappers/movement_id.dart';
 import 'package:pahlevani/data/dtos/movement_info_row.dart';
 import 'package:pahlevani/data/models/hive_type_ids.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/move_variation.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
@@ -144,19 +145,20 @@ class HiveTrainingSession extends HiveObject {
   }
 }
 
-@HiveType(typeId: HiveTypeIds.exercise)
-class HiveExercise extends HiveObject {
+@HiveType(typeId: HiveTypeIds.movement)
+class HiveMovement extends HiveObject {
   @HiveField(0)
   final int id;
 
   @HiveField(1)
   final String name;
 
-  // Fields 2/3/4/7 formerly held author/type/audioFileUrl/durationSeconds —
+  // Fields 9 and 13 formerly held gloss and movementId (this is the
+  // movement now). Fields 2/3/4/7 formerly held author/type/audioFileUrl/durationSeconds —
   // removed when the legacy per-exercise Morshed/audio columns were dropped
   // (migration 0034_drop_legacy_exercise_audio_columns.sql). Never reuse
   // these indices; stale bytes at them are simply never dereferenced by
-  // HiveExerciseAdapter.read().
+  // HiveMovementAdapter.read().
 
   @HiveField(5)
   final int position;
@@ -167,9 +169,6 @@ class HiveExercise extends HiveObject {
   @HiveField(8)
   final String? titleFa;
 
-  @HiveField(9)
-  final String? gloss;
-
   @HiveField(10)
   final String? mediaType;
 
@@ -178,9 +177,6 @@ class HiveExercise extends HiveObject {
 
   @HiveField(12)
   final String? mediaPoster;
-
-  @HiveField(13)
-  final int? movementId;
 
   // Nullable so the adapter safely reads null for boxes written before these
   // fields existed (per-move info page content — from movement_info).
@@ -215,17 +211,15 @@ class HiveExercise extends HiveObject {
   @HiveField(21)
   final String? variationsJson;
 
-  HiveExercise({
+  HiveMovement({
     required this.id,
     required this.name,
     this.position = 0,
     this.repetitions,
     this.titleFa,
-    this.gloss,
     this.mediaType,
     this.mediaSrc,
     this.mediaPoster,
-    this.movementId,
     this.description,
     this.videoUrl,
     this.videoAnchorMs,
@@ -236,16 +230,14 @@ class HiveExercise extends HiveObject {
   });
 
   // audioFileUrl/durationSeconds/audioAnchorMs are deliberately not cached
-  // here: fromDomain is only ever called on the raw (un-resolved) Exercise —
+  // here: fromDomain is only ever called on the raw (un-resolved) Movement —
   // the resolved-per-Morshed version built by _withResolvedAudio() is
   // transient/player-only — so those fields would always be null anyway.
-  factory HiveExercise.fromDomain(Exercise e) => HiveExercise(
+  factory HiveMovement.fromDomain(Movement e) => HiveMovement(
         id: e.id,
-        movementId: e.movementId,
         name: e.name,
         repetitions: e.repetitionsDefault,
         titleFa: e.titleFa,
-        gloss: e.gloss,
         mediaType: e.media.type,
         mediaSrc: e.media.src,
         mediaPoster: e.media.poster,
@@ -263,12 +255,10 @@ class HiveExercise extends HiveObject {
               ]),
       );
 
-  Exercise toDomain() => Exercise(
+  Movement toDomain() => Movement(
         id: id,
-        movementId: movementId,
         name: name,
         titleFa: titleFa,
-        gloss: gloss,
         repetitionsDefault: repetitions ?? 1,
         description: description,
         videoUrl: videoUrl,
@@ -276,7 +266,7 @@ class HiveExercise extends HiveObject {
         cues: cues ?? const [],
         steps: steps ?? const [],
         variations: _decodeVariations(variationsJson),
-        media: ExerciseMedia(
+        media: MovementMedia(
           type: mediaType ?? 'none',
           src: mediaSrc,
           poster: mediaPoster,
@@ -319,6 +309,11 @@ class HiveTrainingSessionItem extends HiveObject {
   @HiveField(6)
   final int? progressionId;
 
+  /// The item's id in the database (migration 0057); null for a session
+  /// that only exists on this phone.
+  @HiveField(7)
+  final int? rowId;
+
   HiveTrainingSessionItem({
     required this.trainingSessionId,
     required this.itemId,
@@ -327,23 +322,25 @@ class HiveTrainingSessionItem extends HiveObject {
     this.isTracked = false,
     this.kind,
     this.progressionId,
+    this.rowId,
   });
 
   factory HiveTrainingSessionItem.fromJson(Map<String, dynamic> json) =>
       HiveTrainingSessionItem(
         trainingSessionId: json['training_session_id'] as int,
-        itemId: json['exercise_id'] as int,
+        itemId: movementIdOf(json),
         position: json['position'] as int,
         repsToDo: json['reps_to_do'] as int,
         isTracked: json['is_tracked'] as bool? ?? false,
         kind: json['kind'] as String?,
         progressionId: (json['progression_id'] as num?)?.toInt(),
+        rowId: (json['id'] as num?)?.toInt(),
       );
 
   TrainingItem toDomain() => TrainingItem(
-        id: trainingSessionId * 10000 + position,
+        id: rowId ?? unsavedItemId(position),
         sessionId: trainingSessionId,
-        exerciseId: itemId,
+        movementId: movementOfOldExercise(itemId),
         position: position,
         prescription: RepsPresc(repsToDo),
         isTracked: isTracked,
@@ -352,8 +349,9 @@ class HiveTrainingSessionItem extends HiveObject {
       );
 
   Map<String, dynamic> toJson() => {
+        if (rowId != null) 'id': rowId,
         'training_session_id': trainingSessionId,
-        'exercise_id': itemId,
+        'movement_id': itemId,
         'position': position,
         'reps_to_do': repsToDo,
         'is_tracked': isTracked,

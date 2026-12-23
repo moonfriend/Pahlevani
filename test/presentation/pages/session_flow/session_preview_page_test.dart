@@ -6,11 +6,11 @@ import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/morshed.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/presentation/bloc/audio_catalog/audio_catalog_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/player_mode.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_session_cubit.dart';
@@ -21,19 +21,19 @@ import 'package:pahlevani/presentation/widgets/kashi/kashi_labels.dart';
 import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_download_dialog_deps.dart';
 import '../../../fakes/fake_download_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_training_session_repository.dart';
 
 final _session = TrainingSession(
     id: 1, title: 'Full Pahlevani', description: '', difficulty: 1);
 
-const _shena = Exercise(
+const _shena = Movement(
   id: 101,
   name: 'Shena',
   movementTypeId: 7,
   cues: ['Back long'],
 );
-const _charkh = Exercise(id: 102, name: 'Charkh', movementTypeId: 8);
+const _charkh = Movement(id: 102, name: 'Charkh', movementTypeId: 8);
 
 DomainSnapshot _snapshot() => DomainSnapshot(
       sessionsById: {1: _session},
@@ -42,19 +42,19 @@ DomainSnapshot _snapshot() => DomainSnapshot(
           TrainingItem(
               id: 1,
               sessionId: 1,
-              exerciseId: 101,
+              movementId: 101,
               position: 0,
               prescription: RepsPresc(40),
               isTracked: true),
           TrainingItem(
               id: 2,
               sessionId: 1,
-              exerciseId: 102,
+              movementId: 102,
               position: 1,
               prescription: RepsPresc(3)),
         ],
       },
-      exercisesById: {101: _shena, 102: _charkh},
+      movementsById: {101: _shena, 102: _charkh},
     );
 
 final _catalogRepo = FakeAudioCatalogRepository(
@@ -79,8 +79,8 @@ Future<List<PlayerMode>> _pump(WidgetTester tester,
   final started = <PlayerMode>[];
   await getIt.reset();
   registerDownloadDialogFakes(_catalogRepo);
-  getIt.registerSingleton<LearntExercisesRepository>(
-      FakeLearntExercisesRepository());
+  getIt.registerSingleton<LearntMovementsRepository>(
+      FakeLearntMovementsRepository());
   addTearDown(getIt.reset);
 
   _catalogRepo.selectedMorshedId = null;

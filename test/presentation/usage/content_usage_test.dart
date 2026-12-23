@@ -3,11 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/entities/usage/usage_event.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/presentation/bloc/auth/auth_cubit.dart';
 import 'package:pahlevani/presentation/bloc/tracking/training_history_cubit.dart';
 import 'package:pahlevani/presentation/pages/home/home_page.dart';
@@ -17,7 +17,7 @@ import 'package:pahlevani/presentation/usage/usage_scope.dart';
 
 import '../../fakes/fake_auth_repository.dart';
 import '../../fakes/fake_download_repository.dart';
-import '../../fakes/fake_learnt_exercises_repository.dart';
+import '../../fakes/fake_learnt_movements_repository.dart';
 import '../../fakes/fake_training_history_repository.dart';
 import '../../fakes/fake_usage_tracker.dart';
 
@@ -39,8 +39,8 @@ final _sessions = [
 ];
 
 const _moves = [
-  Exercise(id: 11, movementId: 1, name: 'Vorod'),
-  Exercise(id: 12, movementId: 4, name: 'Shena'),
+  Movement(id: 11, name: 'Vorod'),
+  Movement(id: 12, name: 'Shena'),
 ];
 
 Widget _app(FakeUsageTracker usage, Widget home) => UsageScope(
@@ -58,8 +58,8 @@ void main() {
   setUp(() async {
     await getIt.reset();
     getIt
-      ..registerSingleton<LearntExercisesRepository>(
-          FakeLearntExercisesRepository())
+      ..registerSingleton<LearntMovementsRepository>(
+          FakeLearntMovementsRepository())
       ..registerSingleton<DownloadRepository>(FakeDownloadRepository());
   });
   tearDown(getIt.reset);
@@ -178,7 +178,7 @@ void main() {
                   context,
                   const LearningCardPage(
                       move: LearningMove(
-                          name: 'Shena', exerciseId: 12, steps: []))),
+                          name: 'Shena', movementId: 12, steps: []))),
               child: const Text('open'),
             ),
           ),

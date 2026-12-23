@@ -1,25 +1,13 @@
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 
-/// The Library's moves: one per movement that has something to learn from
-/// (see [Exercise.hasLearningContent]). Moves with a learning video come
-/// first, then the rest; each group sorted by name.
-///
-/// Several exercise rows can share a movement (one per session use); they
-/// carry the same name, media and content, so the lowest id stands for the
-/// movement. An exercise without a movement is a move of its own.
-List<Exercise> libraryMoves(Iterable<Exercise> exercises) {
-  final byMove = <Object, Exercise>{};
-  for (final exercise in exercises) {
-    if (!exercise.hasLearningContent) continue;
-    final key = exercise.movementId ?? 'exercise:${exercise.id}';
-    final current = byMove[key];
-    if (current == null || exercise.id < current.id) byMove[key] = exercise;
-  }
-  return byMove.values.toList()
-    ..sort((a, b) {
-      if (a.hasLearningVideo != b.hasLearningVideo) {
-        return a.hasLearningVideo ? -1 : 1;
-      }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-}
+/// The Library's moves: every movement that has something to learn from (see
+/// [Movement.hasLearningContent]). Those with a learning video come first,
+/// then the rest; each group sorted by name.
+List<Movement> libraryMoves(Iterable<Movement> movements) =>
+    movements.where((e) => e.hasLearningContent).toList()
+      ..sort((a, b) {
+        if (a.hasLearningVideo != b.hasLearningVideo) {
+          return a.hasLearningVideo ? -1 : 1;
+        }
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });

@@ -13,13 +13,13 @@ import 'package:pahlevani/presentation/widgets/download/media_download_dialog.da
 import 'package:pahlevani/presentation/bloc/download/media_download_cubit.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/utils/app_logger.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/entities/tracking/session_completion_record.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
 import 'package:pahlevani/domain/usecases/player/resolve_learning_video.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/tracking/training_history_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
@@ -163,7 +163,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
         downloadRepository: getIt<DownloadRepository>(),
         sessionRepository: getIt<TrainingSessionRepository>(),
         audioCatalogRepository: getIt<AudioCatalogRepository>(),
-        learntExercisesRepository: getIt<LearntExercisesRepository>(),
+        learntMovementsRepository: getIt<LearntMovementsRepository>(),
         notificationService: getIt<PlayerNotificationService>(),
         repLogging: widget.repLogging,
         usage: context.usage,
@@ -198,8 +198,8 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
   /// deliberately not firing play before/alongside the pop, which raced the
   /// engine against the dialog's own dismissal on-device.
   Future<void> _promptLearningMode(
-      BuildContext context, int index, Exercise exercise) async {
-    final move = await _learningMove(index, exercise);
+      BuildContext context, int index, Movement movement) async {
+    final move = await _learningMove(index, movement);
     if (!context.mounted) return;
     final shouldStart = await showLearningCard(context, move,
         actionLabel: 'Go', hint: learnFirstHint);
@@ -212,14 +212,14 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
   /// explicit pause, never a toggle — opening it must always stop playback)
   /// and leaves the session paused when it closes.
   Future<void> _openHowTo(BuildContext context, int index) async {
-    final exercise = _cubit.exerciseAt(index);
-    if (exercise == null) return;
+    final movement = _cubit.movementAt(index);
+    if (movement == null) return;
     context.usage
-      ..track(PlayerHowToOpened(index: index, movementId: exercise.id))
+      ..track(PlayerHowToOpened(index: index, movementId: movement.id))
       ..track(
-          LearningCardOpened(movementId: exercise.id, from: CardSource.player));
+          LearningCardOpened(movementId: movement.id, from: CardSource.player));
     _cubit.pause();
-    final move = await _learningMove(index, exercise);
+    final move = await _learningMove(index, movement);
     if (!context.mounted) return;
     await showLearningCard(context, move, hint: learnFirstHint);
   }
@@ -227,12 +227,12 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
   /// The learning card for track [index]: the track's already-resolved
   /// still and follow-along video, and the move's learning video where it
   /// can play.
-  Future<LearningMove> _learningMove(int index, Exercise exercise) async {
+  Future<LearningMove> _learningMove(int index, Movement movement) async {
     final track = _cubit.state.tracks[index];
     final learningVideo = await ResolveLearningVideo(
-        getIt<DownloadRepository>())(exercise.videoUrl, useRemoteMedia: kIsWeb);
-    return LearningMove.fromExercise(
-      exercise,
+        getIt<DownloadRepository>())(movement.videoUrl, useRemoteMedia: kIsWeb);
+    return LearningMove.fromMovement(
+      movement,
       media: track.media,
       learningVideoSrc: learningVideo,
       followAlongReady: track.videoReady,
@@ -452,7 +452,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
         for (final (i, track) in state.tracks.indexed)
           MoveListEntry(
             name: track.title,
-            nameFa: _cubit.exerciseAt(i)?.titleFa,
+            nameFa: _cubit.movementAt(i)?.titleFa,
             reps: _cubit.itemDetails[i].item.isLearn
                 ? null
                 : track.effectiveRepetitions,
@@ -482,10 +482,10 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
         if (state.tracks.isNotEmpty &&
             state is! PlayerFinished &&
             _cubit.shouldPromptLearningMode) {
-          final exercise = _cubit.exerciseAt(state.playingIndex);
-          if (exercise != null) {
+          final movement = _cubit.movementAt(state.playingIndex);
+          if (movement != null) {
             unawaited(
-                _promptLearningMode(context, state.playingIndex, exercise));
+                _promptLearningMode(context, state.playingIndex, movement));
           }
         }
         // Precache each image URL at most once per player session.
@@ -535,7 +535,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
               morshedName: null,
               onSelectMove: _cubit.setIndexAndPlay,
             ),
-            exercise: _cubit.exerciseAt(state.playingIndex)!,
+            movement: _cubit.movementAt(state.playingIndex)!,
             video: state.video,
             maxVideoHeight: MediaQuery.sizeOf(context).height * .5,
             onDone: ({required skipped}) =>
@@ -543,7 +543,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
           );
         }
         final index = state.playingIndex;
-        final exercise = _cubit.exerciseAt(index);
+        final movement = _cubit.movementAt(index);
         final layout = KashiLayout.of(context);
         final hasVideo = _showsVideo(state.currentTrack);
         final fullscreen = _fullscreen && hasVideo;
@@ -576,15 +576,15 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
           stage: stage,
           title: _MoveTitle(
             name: state.currentTrack?.title ?? '',
-            nameFa: exercise?.titleFa,
-            onHowTo: exercise == null ? null : () => _openHowTo(context, index),
+            nameFa: movement?.titleFa,
+            onHowTo: movement == null ? null : () => _openHowTo(context, index),
             fontSize: switch (layout) {
               KashiLayout.phone => 24,
               KashiLayout.tablet => 30,
               KashiLayout.web => 36,
             },
           ),
-          cues: exercise?.cues ?? const [],
+          cues: movement?.cues ?? const [],
           counter: TapProbe(
               id: TapProbeIds.playerRepCounter,
               child: _Counter(
@@ -957,7 +957,7 @@ Widget buildMediaImage(String src) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Exercise demonstration video — muted, looping, local-file only. It follows
+// Movement demonstration video — muted, looping, local-file only. It follows
 // the move's audio through a VideoFollower (alignment on start, seek and
 // loop; play/pause from the session); this widget only owns the controller
 // and renders it, so it never exposes its own transport controls.

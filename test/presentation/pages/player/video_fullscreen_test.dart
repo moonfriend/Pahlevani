@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
 import 'package:pahlevani/domain/services/player_notification_service.dart';
@@ -24,7 +24,7 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_audio_player_service.dart';
 import '../../../fakes/fake_download_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_player_notification_service.dart';
 import '../../../fakes/fake_training_session_repository.dart';
 import '../../../fakes/fake_video_player_platform.dart';
@@ -35,20 +35,20 @@ class _VideoReadyDownloadRepo extends FakeDownloadRepository {
   Future<String?> getLocalVideoPath(String videoUrl) async => '/local/clip.mp4';
 }
 
-DomainSnapshot _snapshot(ExerciseMedia media) => DomainSnapshot(
+DomainSnapshot _snapshot(MovementMedia media) => DomainSnapshot(
       sessionsById: {testSession1.id: testSession1},
       itemsBySessionId: {
         testSession1.id: [
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 10,
+              movementId: 10,
               position: 0,
               prescription: RepsPresc(1))
         ]
       },
-      exercisesById: {
-        10: Exercise(
+      movementsById: {
+        10: Movement(
             id: 10,
             name: 'Video Ex',
             audioFileUrl: 'https://audio.mp3',
@@ -57,9 +57,9 @@ DomainSnapshot _snapshot(ExerciseMedia media) => DomainSnapshot(
     );
 
 const _videoMedia =
-    ExerciseMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4');
+    MovementMedia(type: 'video', src: 'https://cdn.example.com/clip.mp4');
 const _photoMedia =
-    ExerciseMedia(type: 'photo', src: 'https://cdn.example.com/p.jpg');
+    MovementMedia(type: 'photo', src: 'https://cdn.example.com/p.jpg');
 
 late FakeVideoPlayerPlatform _video;
 
@@ -73,8 +73,8 @@ Future<void> _pump(WidgetTester tester, DomainSnapshot snap,
     ..registerSingleton<PlayerNotificationService>(
         FakePlayerNotificationService())
     ..registerSingleton<AudioCatalogRepository>(FakeAudioCatalogRepository())
-    ..registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    ..registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);

@@ -4,7 +4,7 @@ import 'package:pahlevani/domain/entities/training_session/session_assignment.da
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/progression_repository.dart';
 import 'package:pahlevani/domain/repositories/session_run_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
@@ -22,7 +22,7 @@ class DynamicSessionRepository implements TrainingSessionRepository {
     required TrainingSessionRepository stored,
     required ProgressionRepository ladders,
     required SessionRunRepository runs,
-    required LearntExercisesRepository learnt,
+    required LearntMovementsRepository learnt,
     this.enabled = ReleaseFeatures.progression,
   })  : _stored = stored,
         _ladders = ladders,
@@ -32,7 +32,7 @@ class DynamicSessionRepository implements TrainingSessionRepository {
   final TrainingSessionRepository _stored;
   final ProgressionRepository _ladders;
   final SessionRunRepository _runs;
-  final LearntExercisesRepository _learnt;
+  final LearntMovementsRepository _learnt;
   final bool enabled;
 
   @override
@@ -55,13 +55,13 @@ class DynamicSessionRepository implements TrainingSessionRepository {
     if (!enabled) return _withoutDynamicSessions(stored);
     final ladders = await _ladders.getLadders();
     final runs = await _runs.getRuns();
-    final learnt = await _learnt.getLearntExerciseIds();
+    final learnt = await _learnt.getLearntMovementIds();
     // A level whose exercise isn't here can't be played; its fallback can.
     final playable = {
       for (final ladder in ladders.values)
         if (ladder.levels.isNotEmpty &&
             ladder.levels
-                .every((l) => stored.exercisesById.containsKey(l.exerciseId)))
+                .every((l) => stored.movementsById.containsKey(l.movementId)))
           ladder.id: ladder,
     };
     final steps = {
@@ -76,9 +76,9 @@ class DynamicSessionRepository implements TrainingSessionRepository {
               items: items,
               ladders: playable,
               steps: steps,
-              learntExerciseIds: learnt),
+              learntMovementIds: learnt),
       },
-      exercisesById: stored.exercisesById,
+      movementsById: stored.movementsById,
       laddersById: playable,
       ladderSteps: steps,
     );
@@ -98,7 +98,7 @@ class DynamicSessionRepository implements TrainingSessionRepository {
         ..removeWhere((id, _) => hidden.contains(id)),
       itemsBySessionId: {...stored.itemsBySessionId}
         ..removeWhere((id, _) => hidden.contains(id)),
-      exercisesById: stored.exercisesById,
+      movementsById: stored.movementsById,
     );
   }
 

@@ -43,7 +43,7 @@ class FakeTrainingSessionRepository implements TrainingSessionRepository {
         ..._snapshot.itemsBySessionId,
         if (items != null) saved.id: items.map((d) => d.item).toList(),
       },
-      exercisesById: {..._snapshot.exercisesById},
+      movementsById: {..._snapshot.movementsById},
     );
     return saved;
   }
@@ -54,7 +54,7 @@ class FakeTrainingSessionRepository implements TrainingSessionRepository {
     _snapshot = DomainSnapshot(
       sessionsById: {..._snapshot.sessionsById, session.id: session},
       itemsBySessionId: {..._snapshot.itemsBySessionId},
-      exercisesById: {..._snapshot.exercisesById},
+      movementsById: {..._snapshot.movementsById},
     );
   }
 
@@ -65,7 +65,7 @@ class FakeTrainingSessionRepository implements TrainingSessionRepository {
     _snapshot = DomainSnapshot(
       sessionsById: updated,
       itemsBySessionId: {..._snapshot.itemsBySessionId}..remove(sessionId),
-      exercisesById: {..._snapshot.exercisesById},
+      movementsById: {..._snapshot.movementsById},
     );
   }
 
@@ -87,7 +87,7 @@ class FakeTrainingSessionRepository implements TrainingSessionRepository {
         ..._snapshot.itemsBySessionId,
         owned.id: items.map((d) => d.item).toList(),
       },
-      exercisesById: {..._snapshot.exercisesById},
+      movementsById: {..._snapshot.movementsById},
     );
     return owned;
   }

@@ -13,7 +13,7 @@ import 'package:pahlevani/features/fitness_test/data/models/hive_fitness_test_re
 /// second registration a silent no-op).
 final List<TypeAdapter<dynamic>> allAdapters = [
   HiveTrainingSessionAdapter(),
-  HiveExerciseAdapter(),
+  HiveMovementAdapter(),
   HiveTrainingSessionItemAdapter(),
   HiveSessionCompletionRecordAdapter(),
   HivePathItemCompletionAdapter(),
@@ -43,7 +43,7 @@ void main() {
       {for (final a in allAdapters) a.runtimeType.toString(): a.typeId},
       {
         'HiveTrainingSessionAdapter': HiveTypeIds.trainingSession,
-        'HiveExerciseAdapter': HiveTypeIds.exercise,
+        'HiveMovementAdapter': HiveTypeIds.movement,
         'HiveTrainingSessionItemAdapter': HiveTypeIds.trainingSessionItem,
         'HiveSessionCompletionRecordAdapter':
             HiveTypeIds.sessionCompletionRecord,

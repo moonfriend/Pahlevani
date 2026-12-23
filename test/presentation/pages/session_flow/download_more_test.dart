@@ -7,12 +7,12 @@ import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/morshed.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/presentation/bloc/audio_catalog/audio_catalog_cubit.dart';
 import 'package:pahlevani/presentation/bloc/download/session_download_level_cubit.dart';
@@ -23,7 +23,7 @@ import 'package:pahlevani/presentation/pages/training_session/download_status.da
 import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_download_dialog_deps.dart';
 import '../../../fakes/fake_download_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_training_session_repository.dart';
 
 final _session = TrainingSession(
@@ -39,17 +39,17 @@ DomainSnapshot _snapshot() => DomainSnapshot(
           TrainingItem(
               id: 1,
               sessionId: 1,
-              exerciseId: 101,
+              movementId: 101,
               position: 0,
               prescription: RepsPresc(40)),
         ],
       },
-      exercisesById: {
-        101: const Exercise(
+      movementsById: {
+        101: const Movement(
           id: 101,
           name: 'Shena',
           movementTypeId: 7,
-          media: ExerciseMedia(type: 'video', src: _video, poster: _poster),
+          media: MovementMedia(type: 'video', src: _video, poster: _poster),
         ),
       },
     );
@@ -75,8 +75,8 @@ void main() {
   Future<void> pumpApp(WidgetTester tester, {required bool downloaded}) async {
     await getIt.reset();
     registerDownloadDialogFakes(_catalogRepo);
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
     addTearDown(getIt.reset);
     downloads = FakeDownloadRepository(initialStatuses: {
       if (downloaded) 1: DownloadStatus.downloaded,

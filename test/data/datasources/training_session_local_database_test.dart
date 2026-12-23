@@ -14,7 +14,7 @@ void _ensureAdapters() {
   _adaptersRegistered = true;
   Hive
     ..registerAdapter(HiveTrainingSessionAdapter())
-    ..registerAdapter(HiveExerciseAdapter())
+    ..registerAdapter(HiveMovementAdapter())
     ..registerAdapter(HiveTrainingSessionItemAdapter());
 }
 
@@ -103,17 +103,17 @@ void main() {
 
   // ── Exercises (tracks) ─────────────────────────────────────────────────────
 
-  group('saveExercises / getTracks', () {
+  group('saveMovements / getTracks', () {
     test('returns empty list when nothing is saved', () async {
       expect(await db.getTracks(), isEmpty);
     });
 
-    test('round-trips a list of exercises', () async {
-      final exercises = [
-        HiveExercise(id: 101, name: 'Shena', repetitions: 3),
-        HiveExercise(id: 102, name: 'Kabbadeh', repetitions: 1),
+    test('round-trips a list of movements', () async {
+      final movements = [
+        HiveMovement(id: 101, name: 'Shena', repetitions: 3),
+        HiveMovement(id: 102, name: 'Kabbadeh', repetitions: 1),
       ];
-      await db.saveExercises(exercises);
+      await db.saveMovements(movements);
 
       final result = await db.getTracks();
       expect(result, hasLength(2));
@@ -121,11 +121,11 @@ void main() {
     });
 
     test('clear-and-replace on second save', () async {
-      await db.saveExercises([
-        HiveExercise(id: 1, name: 'Old'),
+      await db.saveMovements([
+        HiveMovement(id: 1, name: 'Old'),
       ]);
-      await db.saveExercises([
-        HiveExercise(id: 2, name: 'New'),
+      await db.saveMovements([
+        HiveMovement(id: 2, name: 'New'),
       ]);
 
       final result = await db.getTracks();
@@ -217,8 +217,8 @@ void main() {
       final s =
           TrainingSession(id: 1, title: 'Test', description: '', difficulty: 1);
       await db.saveTrainingSessions([s]);
-      await db.saveExercises([
-        HiveExercise(id: 1, name: 'Ex'),
+      await db.saveMovements([
+        HiveMovement(id: 1, name: 'Ex'),
       ]);
 
       await db.clearAll();

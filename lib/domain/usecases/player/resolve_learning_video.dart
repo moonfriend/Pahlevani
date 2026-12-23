@@ -9,7 +9,7 @@ class ResolveLearningVideo {
 
   const ResolveLearningVideo(this._downloads);
 
-  /// [url] is `Exercise.videoUrl`; null when there is nothing to play.
+  /// [url] is `Movement.videoUrl`; null when there is nothing to play.
   Future<String?> call(String? url, {required bool useRemoteMedia}) async {
     if (url == null || url.isEmpty) return null;
     final local = await _downloads.getLocalVideoPath(url);

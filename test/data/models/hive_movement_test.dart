@@ -4,15 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:pahlevani/data/models/hive_models.dart';
 import 'package:pahlevani/data/models/hive_type_ids.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/move_variation.dart';
 
 void main() {
   late Directory tmpDir;
 
   setUpAll(() {
-    if (!Hive.isAdapterRegistered(HiveTypeIds.exercise)) {
-      Hive.registerAdapter(HiveExerciseAdapter());
+    if (!Hive.isAdapterRegistered(HiveTypeIds.movement)) {
+      Hive.registerAdapter(HiveMovementAdapter());
     }
   });
 
@@ -26,7 +26,7 @@ void main() {
     await tmpDir.delete(recursive: true);
   });
 
-  const withContent = Exercise(
+  const withContent = Movement(
     id: 1,
     name: 'Shena',
     cues: ['Back straight', 'Elbows in'],
@@ -38,11 +38,11 @@ void main() {
   );
 
   test('learning content survives a write and read through the box', () async {
-    final box = await Hive.openBox<HiveExercise>('exercises');
-    await box.put(1, HiveExercise.fromDomain(withContent));
+    final box = await Hive.openBox<HiveMovement>('exercises');
+    await box.put(1, HiveMovement.fromDomain(withContent));
     await box.close();
 
-    final reopened = await Hive.openBox<HiveExercise>('exercises');
+    final reopened = await Hive.openBox<HiveMovement>('exercises');
     final ex = reopened.get(1)!.toDomain();
     expect(ex.cues, withContent.cues);
     expect(ex.steps, withContent.steps);
@@ -50,7 +50,7 @@ void main() {
   });
 
   test('a cached record from before the content fields reads as empty', () {
-    final ex = HiveExercise(id: 1, name: 'Shena').toDomain();
+    final ex = HiveMovement(id: 1, name: 'Shena').toDomain();
     expect(ex.cues, isEmpty);
     expect(ex.steps, isEmpty);
     expect(ex.variations, isEmpty);
@@ -58,7 +58,7 @@ void main() {
 
   test('a corrupt variations cache entry reads as empty instead of throwing',
       () {
-    final ex = HiveExercise(id: 1, name: 'Shena', variationsJson: '{not json')
+    final ex = HiveMovement(id: 1, name: 'Shena', variationsJson: '{not json')
         .toDomain();
     expect(ex.variations, isEmpty);
   });

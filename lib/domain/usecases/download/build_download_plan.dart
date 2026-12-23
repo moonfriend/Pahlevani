@@ -1,6 +1,6 @@
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/usecases/audio_catalog/resolve_audio_track.dart';
 
@@ -22,35 +22,35 @@ DownloadPlan buildSessionDownloadPlan({
   required List<MovementAudioTrack> tracks,
   required int? morshedId,
   required DownloadTier tier,
-  List<Exercise> upcoming = const [],
+  List<Movement> upcoming = const [],
 }) {
   final plan = _PlanBuilder();
   if (morshedId != null) plan.addPack(morshedId, tracks);
   for (final detail in items.where((d) => d.item.isLearn)) {
     // Part of the session itself, so in every tier, and only its video.
-    plan.add(detail.exercise.videoUrl, DownloadFileKind.educationalVideo);
+    plan.add(detail.movement.videoUrl, DownloadFileKind.educationalVideo);
   }
-  final exercises = [
+  final movements = [
     for (final detail in items)
-      if (!detail.item.isLearn) detail.exercise,
+      if (!detail.item.isLearn) detail.movement,
     ...upcoming,
   ];
-  for (final exercise in exercises) {
+  for (final movement in movements) {
     final recordings = resolveAudioTracks(
-      movementTypeId: exercise.movementTypeId,
+      movementTypeId: movement.movementTypeId,
       chosenMorshedId: morshedId,
       availableTracks: tracks,
     );
     // Same fallback as the player: no curated recording for the movement →
     // the exercise's own audio (if any).
     if (recordings.isEmpty) {
-      plan.add(exercise.audioFileUrl, DownloadFileKind.audio);
+      plan.add(movement.audioFileUrl, DownloadFileKind.audio);
     }
     for (final recording in recordings) {
       plan.add(recording.audioUrl, DownloadFileKind.audio);
     }
 
-    final media = exercise.media;
+    final media = movement.media;
     if (media.type == 'photo') plan.add(media.src, DownloadFileKind.image);
     if (media.type == 'video') {
       plan.add(media.poster, DownloadFileKind.image);
@@ -59,7 +59,7 @@ DownloadPlan buildSessionDownloadPlan({
       }
     }
     if (tier == DownloadTier.educational) {
-      plan.add(exercise.videoUrl, DownloadFileKind.educationalVideo);
+      plan.add(movement.videoUrl, DownloadFileKind.educationalVideo);
     }
   }
   return plan.build();

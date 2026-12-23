@@ -3,7 +3,7 @@ import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/audio/audio_clip.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/morshed.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/move_variation.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
@@ -28,24 +28,24 @@ class _Downloads extends FakeDownloadRepository {
       localVideos[videoUrl];
 }
 
-DomainSnapshot _snapshot(List<Exercise> exercises, {List<int>? reps}) =>
+DomainSnapshot _snapshot(List<Movement> movements, {List<int>? reps}) =>
     DomainSnapshot(
       sessionsById: {
         1: TrainingSession(id: 1, title: 'S', description: '', difficulty: 1),
       },
       itemsBySessionId: {
         1: [
-          for (var i = 0; i < exercises.length; i++)
+          for (var i = 0; i < movements.length; i++)
             TrainingItem(
               id: 10000 + i,
               sessionId: 1,
-              exerciseId: exercises[i].id,
+              movementId: movements[i].id,
               position: i,
               prescription: RepsPresc(reps?[i] ?? 3),
             ),
         ],
       },
-      exercisesById: {for (final e in exercises) e.id: e},
+      movementsById: {for (final e in movements) e.id: e},
     );
 
 void main() {
@@ -68,8 +68,8 @@ void main() {
   test('one item per session move, in order, carrying the prescribed reps',
       () async {
     final queue = await build(_snapshot(const [
-      Exercise(id: 1, name: 'A', audioFileUrl: 'https://a.mp3'),
-      Exercise(id: 2, name: 'B', audioFileUrl: 'https://b.mp3'),
+      Movement(id: 1, name: 'A', audioFileUrl: 'https://a.mp3'),
+      Movement(id: 2, name: 'B', audioFileUrl: 'https://b.mp3'),
     ], reps: [
       5,
       7
@@ -78,17 +78,17 @@ void main() {
     expect(queue.items.map((i) => i.track.title), ['A', 'B']);
     expect(queue.items.map((i) => i.track.userRepetitions), [5, 7]);
     expect(queue.items.map((i) => i.track.id), ['10000', '10001']);
-    expect(queue.items.first.source.exercise.id, 1);
+    expect(queue.items.first.source.movement.id, 1);
   });
 
-  test('moves whose exercise is missing from the snapshot are skipped',
+  test('moves whose movement is missing from the snapshot are skipped',
       () async {
     final snap = _snapshot(
-        const [Exercise(id: 1, name: 'A', audioFileUrl: 'https://a.mp3')]);
+        const [Movement(id: 1, name: 'A', audioFileUrl: 'https://a.mp3')]);
     snap.itemsBySessionId[1]!.add(const TrainingItem(
         id: 10001,
         sessionId: 1,
-        exerciseId: 99,
+        movementId: 99,
         position: 1,
         prescription: RepsPresc(3)));
 
@@ -99,7 +99,7 @@ void main() {
 
   test('uses the downloaded audio file; nothing missing', () async {
     final queue = await build(_snapshot(
-        const [Exercise(id: 1, name: 'A', audioFileUrl: 'https://a.mp3')]));
+        const [Movement(id: 1, name: 'A', audioFileUrl: 'https://a.mp3')]));
 
     expect(queue.items.single.track.recordings.single.path, '/cached/a.mp3');
     expect(queue.audioMissing, isFalse);
@@ -109,7 +109,7 @@ void main() {
     downloads.localAudioPathBuilder = (_) => null;
 
     final queue = await build(_snapshot(
-        const [Exercise(id: 1, name: 'A', audioFileUrl: 'https://a.mp3')]));
+        const [Movement(id: 1, name: 'A', audioFileUrl: 'https://a.mp3')]));
 
     expect(queue.items.single.track.recordings.single.path, '');
     expect(queue.audioMissing, isTrue);
@@ -118,7 +118,7 @@ void main() {
   test('a move without any audio URL does not count as missing', () async {
     downloads.localAudioPathBuilder = (_) => null;
 
-    final queue = await build(_snapshot(const [Exercise(id: 1, name: 'A')]));
+    final queue = await build(_snapshot(const [Movement(id: 1, name: 'A')]));
 
     expect(queue.audioMissing, isFalse);
     expect(queue.items.single.track.recordings, isEmpty);
@@ -129,14 +129,14 @@ void main() {
 
     final queue = await build(
         _snapshot(
-            const [Exercise(id: 1, name: 'A', audioFileUrl: 'https://a.mp3')]),
+            const [Movement(id: 1, name: 'A', audioFileUrl: 'https://a.mp3')]),
         useRemoteMedia: true);
 
     expect(queue.items.single.track.recordings.single.path, 'https://a.mp3');
     expect(queue.audioMissing, isFalse);
   });
 
-  test("the effective Morshed's recording replaces the exercise's own audio",
+  test("the effective Morshed's recording replaces the movement's own audio",
       () async {
     catalog
       ..morsheds = const [
@@ -160,17 +160,17 @@ void main() {
       ];
 
     final queue = await build(_snapshot(const [
-      Exercise(
+      Movement(
           id: 1,
           name: 'A',
           audioFileUrl: 'https://own.mp3',
           movementTypeId: 7,
-          media: ExerciseMedia(
+          media: MovementMedia(
               type: 'video', src: 'https://v.mp4', videoAnchorMs: 1000)),
     ]));
 
     final item = queue.items.single;
-    expect(item.source.exercise.audioFileUrl, 'https://two.mp3');
+    expect(item.source.movement.audioFileUrl, 'https://two.mp3');
     expect(item.track.defaultRepetitions, 4);
     expect(item.track.recordings.single.videoOffsetMs, 700,
         reason: '1000 − 300');
@@ -199,11 +199,11 @@ void main() {
         ];
     });
 
-    const move = Exercise(
+    const move = Movement(
         id: 1,
         name: 'Aram',
         movementTypeId: 7,
-        media: ExerciseMedia(
+        media: MovementMedia(
             type: 'video', src: 'https://v.mp4', videoAnchorMs: 1000));
 
     test('each one is a clip with its own file, reps, length and offset',
@@ -246,7 +246,7 @@ void main() {
       ];
 
     final queue = await build(_snapshot(const [
-      Exercise(
+      Movement(
         id: 1,
         name: 'A',
         movementTypeId: 7,
@@ -256,17 +256,17 @@ void main() {
       ),
     ]));
 
-    final exercise = queue.items.single.source.exercise;
-    expect(exercise.audioFileUrl, 'https://one.mp3');
-    expect(exercise.cues, ['Back straight']);
-    expect(exercise.steps, ['Lower slowly']);
-    expect(exercise.variations,
+    final movement = queue.items.single.source.movement;
+    expect(movement.audioFileUrl, 'https://one.mp3');
+    expect(movement.cues, ['Back straight']);
+    expect(movement.steps, ['Lower slowly']);
+    expect(movement.variations,
         const [MoveVariation(name: 'Knee shena', reps: 12)]);
   });
 
-  test('no curated recording → the exercise keeps its own audio', () async {
+  test('no curated recording → the movement keeps its own audio', () async {
     final queue = await build(_snapshot(const [
-      Exercise(
+      Movement(
           id: 1,
           name: 'A',
           audioFileUrl: 'https://own.mp3',
@@ -274,7 +274,7 @@ void main() {
           movementTypeId: 7),
     ]));
 
-    expect(queue.items.single.source.exercise.audioFileUrl, 'https://own.mp3');
+    expect(queue.items.single.source.movement.audioFileUrl, 'https://own.mp3');
     expect(queue.items.single.track.defaultRepetitions, 2);
   });
 
@@ -282,10 +282,10 @@ void main() {
     downloads.localImages['https://p.jpg'] = '/cache/p.jpg';
 
     final queue = await build(_snapshot(const [
-      Exercise(
+      Movement(
           id: 1,
           name: 'A',
-          media: ExerciseMedia(type: 'photo', src: 'https://p.jpg')),
+          media: MovementMedia(type: 'photo', src: 'https://p.jpg')),
     ]));
 
     expect(queue.items.single.track.media.src, '/cache/p.jpg');
@@ -297,10 +297,10 @@ void main() {
     downloads.localImages['https://v.jpg'] = '/cache/v.jpg';
 
     final queue = await build(_snapshot(const [
-      Exercise(
+      Movement(
           id: 1,
           name: 'A',
-          media: ExerciseMedia(
+          media: MovementMedia(
               type: 'video', src: 'https://v.mp4', poster: 'https://v.jpg')),
     ]));
 
@@ -313,10 +313,10 @@ void main() {
   test('a video not on the device is not ready (the poster shows instead)',
       () async {
     final queue = await build(_snapshot(const [
-      Exercise(
+      Movement(
           id: 1,
           name: 'A',
-          media: ExerciseMedia(
+          media: MovementMedia(
               type: 'video', src: 'https://v.mp4', poster: 'https://v.jpg')),
     ]));
 
@@ -329,10 +329,10 @@ void main() {
   test('web: a video is always ready (it streams)', () async {
     final queue = await build(
         _snapshot(const [
-          Exercise(
+          Movement(
               id: 1,
               name: 'A',
-              media: ExerciseMedia(type: 'video', src: 'https://v.mp4')),
+              media: MovementMedia(type: 'video', src: 'https://v.mp4')),
         ]),
         useRemoteMedia: true);
 
@@ -341,12 +341,12 @@ void main() {
 
   test('no video offset without both anchors', () async {
     final queue = await build(_snapshot(const [
-      Exercise(
+      Movement(
           id: 1,
           name: 'A',
           audioFileUrl: 'https://a.mp3',
           audioAnchorMs: 300,
-          media: ExerciseMedia(type: 'video', src: 'https://v.mp4')),
+          media: MovementMedia(type: 'video', src: 'https://v.mp4')),
     ]));
 
     expect(queue.items.single.track.recordings.single.videoOffsetMs, isNull);

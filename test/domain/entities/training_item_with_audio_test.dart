@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/domain/entities/audio/audio_clip.dart';
 import 'package:pahlevani/domain/entities/audio/training_item_with_audio.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 
 TrainingItemWithAudio track({
   String id = '1',
@@ -121,29 +121,29 @@ void main() {
     });
   });
 
-  // ---------- ExerciseMedia.hasAsset ----------
+  // ---------- MovementMedia.hasAsset ----------
 
-  group('ExerciseMedia.hasAsset', () {
+  group('MovementMedia.hasAsset', () {
     test('true for photo with non-empty src', () {
       expect(
-          const ExerciseMedia(type: 'photo', src: 'img.jpg').hasAsset, isTrue);
+          const MovementMedia(type: 'photo', src: 'img.jpg').hasAsset, isTrue);
     });
 
     test('true for video with non-empty src', () {
       expect(
-          const ExerciseMedia(type: 'video', src: 'vid.mp4').hasAsset, isTrue);
+          const MovementMedia(type: 'video', src: 'vid.mp4').hasAsset, isTrue);
     });
 
     test('false for none type', () {
-      expect(ExerciseMedia.none.hasAsset, isFalse);
+      expect(MovementMedia.none.hasAsset, isFalse);
     });
 
     test('false for photo with null src', () {
-      expect(const ExerciseMedia(type: 'photo', src: null).hasAsset, isFalse);
+      expect(const MovementMedia(type: 'photo', src: null).hasAsset, isFalse);
     });
 
     test('false for photo with empty src', () {
-      expect(const ExerciseMedia(type: 'photo', src: '').hasAsset, isFalse);
+      expect(const MovementMedia(type: 'photo', src: '').hasAsset, isFalse);
     });
   });
 }

@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/audio/training_item_with_audio.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/session_assignment.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
@@ -23,7 +23,7 @@ import 'package:pahlevani/domain/services/player_notification_service.dart';
 import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_download_repository.dart' show cachedAudioPath;
 import '../../../fakes/fake_audio_player_service.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_player_notification_service.dart';
 import '../../../fakes/fake_usage_tracker.dart';
 import 'package:pahlevani/domain/services/usage_tracker.dart';
@@ -116,12 +116,12 @@ TrainingSession _session(int id) =>
 
 // Every test move has a learning video, so Learning mode prompts for it
 // unless it is learnt.
-Exercise _exercise(int id,
+Movement _exercise(int id,
         {String? url,
         int reps = 3,
         String? description = 'How',
         String? videoUrl = 'https://x/learn.mp4'}) =>
-    Exercise(
+    Movement(
         id: id,
         name: 'Ex $id',
         audioFileUrl: url ?? 'https://audio/$id.mp3',
@@ -131,25 +131,25 @@ Exercise _exercise(int id,
 
 TrainingItem _item(
         {required int sessionId,
-        required int exerciseId,
+        required int movementId,
         required int position,
         int reps = 3,
         bool isTracked = false}) =>
     TrainingItem(
       id: sessionId * 10000 + position,
       sessionId: sessionId,
-      exerciseId: exerciseId,
+      movementId: movementId,
       position: position,
       prescription: RepsPresc(reps),
       isTracked: isTracked,
     );
 
 DomainSnapshot _snapshotWithItems(TrainingSession session,
-    List<TrainingItem> items, List<Exercise> exercises) {
+    List<TrainingItem> items, List<Movement> movements) {
   return DomainSnapshot(
     sessionsById: {session.id: session},
     itemsBySessionId: {session.id: items},
-    exercisesById: {for (final e in exercises) e.id: e},
+    movementsById: {for (final e in movements) e.id: e},
   );
 }
 
@@ -158,7 +158,7 @@ SessionPlayerCubit _makeCubit(
   FakeAudioPlayerService? audioService,
   _FakeDownloadRepo? downloadRepo,
   FakeAudioCatalogRepository? audioCatalogRepo,
-  FakeLearntExercisesRepository? learntExercisesRepo,
+  FakeLearntMovementsRepository? learntMovementsRepo,
   PlayerMode mode = PlayerMode.athlete,
   // Most tests here cover the Rep log itself; release 1 switches it off.
   bool repLogging = true,
@@ -178,8 +178,8 @@ SessionPlayerCubit _makeCubit(
     downloadRepository: downloadRepo ?? _FakeDownloadRepo(),
     sessionRepository: _FakeSessionRepo(snapshot),
     audioCatalogRepository: audioCatalogRepo ?? FakeAudioCatalogRepository(),
-    learntExercisesRepository:
-        learntExercisesRepo ?? FakeLearntExercisesRepository(),
+    learntMovementsRepository:
+        learntMovementsRepo ?? FakeLearntMovementsRepository(),
     notificationService: notification ?? FakePlayerNotificationService(),
     repLogging: repLogging,
   );
@@ -267,7 +267,7 @@ void main() {
     test('empty session emits error state with playingIndex -1', () async {
       final session = _session(1);
       final snap = DomainSnapshot(
-          sessionsById: {1: session}, itemsBySessionId: {}, exercisesById: {});
+          sessionsById: {1: session}, itemsBySessionId: {}, movementsById: {});
       final cubit = _makeCubit(snap);
       addTearDown(cubit.close);
 
@@ -280,9 +280,9 @@ void main() {
 
     test('session with items emits tracks and starts playing', () async {
       final session = _session(1);
-      final exercise = _exercise(10);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
-      final snap = _snapshotWithItems(session, items, [exercise]);
+      final movement = _exercise(10);
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
+      final snap = _snapshotWithItems(session, items, [movement]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
       addTearDown(cubit.close);
@@ -296,17 +296,17 @@ void main() {
       expect(audioService.lastPlayedPath, '/cached/10.mp3');
     });
 
-    test('uses exercise name as track title', () async {
+    test('uses movement name as track title', () async {
       final session = _session(1);
-      final exercise = _exercise(10);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
-      final snap = _snapshotWithItems(session, items, [exercise]);
+      final movement = _exercise(10);
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
+      final snap = _snapshotWithItems(session, items, [movement]);
       final cubit = _makeCubit(snap);
       addTearDown(cubit.close);
 
       await cubit.loadTracks();
 
-      expect(cubit.state.tracks[0].title, exercise.name);
+      expect(cubit.state.tracks[0].title, movement.name);
     });
 
     test('multiple items are ordered by position', () async {
@@ -314,8 +314,8 @@ void main() {
       final ex1 = _exercise(10);
       final ex2 = _exercise(11);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0),
-        _item(sessionId: 1, exerciseId: 11, position: 1),
+        _item(sessionId: 1, movementId: 10, position: 0),
+        _item(sessionId: 1, movementId: 11, position: 1),
       ];
       final snap = _snapshotWithItems(session, items, [ex1, ex2]);
       final cubit = _makeCubit(snap);
@@ -330,12 +330,12 @@ void main() {
     test(
         'no Morshed chosen → plays the default Morshed\'s recording, not just '
         'the first one found', () async {
-      const exercise = Exercise(
+      const movement = Movement(
           id: 10, name: 'Shena', repetitionsDefault: 1, movementTypeId: 5);
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 10, position: 0, reps: 1)],
-        [exercise],
+        [_item(sessionId: 1, movementId: 10, position: 0, reps: 1)],
+        [movement],
       );
       final catalog = FakeAudioCatalogRepository(
         morsheds: const [
@@ -376,15 +376,15 @@ void main() {
     group('media resolution', () {
       test('photo resolves src to local path, preserving type', () async {
         final session = _session(1);
-        const exercise = Exercise(
+        const movement = Movement(
           id: 10,
           name: 'Photo Ex',
           audioFileUrl: 'https://audio.mp3',
-          media: ExerciseMedia(
+          media: MovementMedia(
               type: 'photo', src: 'https://cdn.example.com/photo.jpg'),
         );
-        final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
-        final snap = _snapshotWithItems(session, items, [exercise]);
+        final items = [_item(sessionId: 1, movementId: 10, position: 0)];
+        final snap = _snapshotWithItems(session, items, [movement]);
         final downloadRepo = _FakeDownloadRepo()
           ..localImagePathBuilder = (_) => '/local/photo.jpg';
         final cubit = _makeCubit(snap, downloadRepo: downloadRepo);
@@ -400,18 +400,18 @@ void main() {
       test('video resolves src and poster to local paths, preserving type',
           () async {
         final session = _session(1);
-        const exercise = Exercise(
+        const movement = Movement(
           id: 10,
           name: 'Video Ex',
           audioFileUrl: 'https://audio.mp3',
-          media: ExerciseMedia(
+          media: MovementMedia(
             type: 'video',
             src: 'https://cdn.example.com/clip.mp4',
             poster: 'https://cdn.example.com/poster.jpg',
           ),
         );
-        final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
-        final snap = _snapshotWithItems(session, items, [exercise]);
+        final items = [_item(sessionId: 1, movementId: 10, position: 0)];
+        final snap = _snapshotWithItems(session, items, [movement]);
         final downloadRepo = _FakeDownloadRepo();
         downloadRepo.localVideoPathBuilder = (_) => '/local/clip.mp4';
         downloadRepo.localImagePathBuilder = (_) => '/local/poster.jpg';
@@ -430,18 +430,18 @@ void main() {
           'video not yet cached keeps the remote src (unplayable locally) '
           'but still resolves a cached poster', () async {
         final session = _session(1);
-        const exercise = Exercise(
+        const movement = Movement(
           id: 10,
           name: 'Video Ex',
           audioFileUrl: 'https://audio.mp3',
-          media: ExerciseMedia(
+          media: MovementMedia(
             type: 'video',
             src: 'https://cdn.example.com/clip.mp4',
             poster: 'https://cdn.example.com/poster.jpg',
           ),
         );
-        final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
-        final snap = _snapshotWithItems(session, items, [exercise]);
+        final items = [_item(sessionId: 1, movementId: 10, position: 0)];
+        final snap = _snapshotWithItems(session, items, [movement]);
         final downloadRepo = _FakeDownloadRepo()
           ..localImagePathBuilder = (_) => '/local/poster.jpg';
         // localVideoPathBuilder left unset -> null -> not cached
@@ -458,23 +458,23 @@ void main() {
     });
 
     group('video sync offset', () {
-      Exercise videoExercise({int? audioAnchorMs, int? videoAnchorMs}) =>
-          Exercise(
+      Movement videoExercise({int? audioAnchorMs, int? videoAnchorMs}) =>
+          Movement(
             id: 10,
             name: 'Video Ex',
             audioFileUrl: 'https://audio.mp3',
             audioAnchorMs: audioAnchorMs,
-            media: ExerciseMedia(
+            media: MovementMedia(
               type: 'video',
               src: 'https://cdn.example.com/clip.mp4',
               videoAnchorMs: videoAnchorMs,
             ),
           );
 
-      Future<int?> offsetFor(Exercise exercise) async {
+      Future<int?> offsetFor(Movement movement) async {
         final session = _session(1);
-        final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
-        final snap = _snapshotWithItems(session, items, [exercise]);
+        final items = [_item(sessionId: 1, movementId: 10, position: 0)];
+        final snap = _snapshotWithItems(session, items, [movement]);
         final cubit = _makeCubit(snap);
         addTearDown(cubit.close);
         await cubit.loadTracks();
@@ -517,8 +517,8 @@ void main() {
     test('advances playingIndex by 1', () async {
       final session = _session(1);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0),
-        _item(sessionId: 1, exerciseId: 11, position: 1),
+        _item(sessionId: 1, movementId: 10, position: 0),
+        _item(sessionId: 1, movementId: 11, position: 1),
       ];
       final snap =
           _snapshotWithItems(session, items, [_exercise(10), _exercise(11)]);
@@ -534,7 +534,7 @@ void main() {
 
     test('emits isFinished when already at last track', () async {
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
       final snap = _snapshotWithItems(session, items, [_exercise(10)]);
       final cubit = _makeCubit(snap);
       addTearDown(cubit.close);
@@ -551,8 +551,8 @@ void main() {
     test('decrements playingIndex', () async {
       final session = _session(1);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0),
-        _item(sessionId: 1, exerciseId: 11, position: 1),
+        _item(sessionId: 1, movementId: 10, position: 0),
+        _item(sessionId: 1, movementId: 11, position: 1),
       ];
       final snap =
           _snapshotWithItems(session, items, [_exercise(10), _exercise(11)]);
@@ -570,8 +570,8 @@ void main() {
     test('stays at 0 when already at first track', () async {
       final session = _session(1);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0),
-        _item(sessionId: 1, exerciseId: 11, position: 1),
+        _item(sessionId: 1, movementId: 10, position: 0),
+        _item(sessionId: 1, movementId: 11, position: 1),
       ];
       final snap =
           _snapshotWithItems(session, items, [_exercise(10), _exercise(11)]);
@@ -589,8 +589,8 @@ void main() {
         'restart threshold — standard music-player behavior', () async {
       final session = _session(1);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0, reps: 1),
-        _item(sessionId: 1, exerciseId: 11, position: 1, reps: 1),
+        _item(sessionId: 1, movementId: 10, position: 0, reps: 1),
+        _item(sessionId: 1, movementId: 11, position: 1, reps: 1),
       ];
       final snap = _snapshotWithItems(
           session, items, [_exercise(10, reps: 1), _exercise(11, reps: 1)]);
@@ -618,8 +618,8 @@ void main() {
         'current one', () async {
       final session = _session(1);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0, reps: 1),
-        _item(sessionId: 1, exerciseId: 11, position: 1, reps: 1),
+        _item(sessionId: 1, movementId: 10, position: 0, reps: 1),
+        _item(sessionId: 1, movementId: 11, position: 1, reps: 1),
       ];
       final snap = _snapshotWithItems(
           session, items, [_exercise(10, reps: 1), _exercise(11, reps: 1)]);
@@ -641,7 +641,7 @@ void main() {
     test('restarts the current track when pressed on the first track',
         () async {
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
       final snap = _snapshotWithItems(session, items, [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -666,9 +666,9 @@ void main() {
     test('jumps to the given index', () async {
       final session = _session(1);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0),
-        _item(sessionId: 1, exerciseId: 11, position: 1),
-        _item(sessionId: 1, exerciseId: 12, position: 2),
+        _item(sessionId: 1, movementId: 10, position: 0),
+        _item(sessionId: 1, movementId: 11, position: 1),
+        _item(sessionId: 1, movementId: 12, position: 2),
       ];
       final snap = _snapshotWithItems(
           session, items, [_exercise(10), _exercise(11), _exercise(12)]);
@@ -683,7 +683,7 @@ void main() {
 
     test('no-op when index equals current playingIndex', () async {
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
       final snap = _snapshotWithItems(session, items, [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -702,7 +702,7 @@ void main() {
   group('togglePlay()', () {
     test('pauses when playing', () async {
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
       final snap = _snapshotWithItems(session, items, [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -719,7 +719,7 @@ void main() {
 
     test('replays from beginning when finished', () async {
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
       final snap = _snapshotWithItems(session, items, [_exercise(10)]);
       final cubit = _makeCubit(snap);
       addTearDown(cubit.close);
@@ -740,7 +740,7 @@ void main() {
   group('pause()', () {
     test('stops playback when playing', () async {
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
       final snap = _snapshotWithItems(session, items, [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -757,7 +757,7 @@ void main() {
 
     test('is a no-op (does not resume) when already paused', () async {
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
       final snap = _snapshotWithItems(session, items, [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -780,7 +780,7 @@ void main() {
   group('seekTo()', () {
     test('no-op when no duration is known yet', () async {
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0)];
       final snap = _snapshotWithItems(session, items, [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -796,7 +796,7 @@ void main() {
       // defaultReps=1, userReps=2 on a 10s track → logical duration = 20s.
       // Seeking to 12s → 12000ms % 10000ms = 2000ms audio offset.
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0, reps: 2)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0, reps: 2)];
       final snap = _snapshotWithItems(session, items, [_exercise(10, reps: 1)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -816,7 +816,7 @@ void main() {
       // defaultReps=1, userReps=2: logical = 20s. Seeking past end → clamped
       // to 20s → 20000 % 10000 = 0 (wraps to start of audio, correct at loop point).
       final session = _session(1);
-      final items = [_item(sessionId: 1, exerciseId: 10, position: 0, reps: 2)];
+      final items = [_item(sessionId: 1, movementId: 10, position: 0, reps: 2)];
       final snap = _snapshotWithItems(session, items, [_exercise(10, reps: 1)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -839,7 +839,7 @@ void main() {
     test('setLooping(true) is called on construction', () async {
       final session = _session(1);
       final snap = DomainSnapshot(
-          sessionsById: {1: session}, itemsBySessionId: {}, exercisesById: {});
+          sessionsById: {1: session}, itemsBySessionId: {}, movementsById: {});
       final audioService = FakeAudioPlayerService();
       final cubit = SessionPlayerCubit(
         trainingSession: session,
@@ -848,7 +848,7 @@ void main() {
         downloadRepository: _FakeDownloadRepo(),
         sessionRepository: _FakeSessionRepo(snap),
         audioCatalogRepository: FakeAudioCatalogRepository(),
-        learntExercisesRepository: FakeLearntExercisesRepository(),
+        learntMovementsRepository: FakeLearntMovementsRepository(),
         notificationService: FakePlayerNotificationService(),
       );
       addTearDown(cubit.close);
@@ -876,7 +876,7 @@ void main() {
         () async {
       final session = _session(1);
       final snap = _snapshotWithItems(session,
-          [_item(sessionId: 1, exerciseId: 10, position: 0)], [_exercise(10)]);
+          [_item(sessionId: 1, movementId: 10, position: 0)], [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
       addTearDown(cubit.close);
@@ -897,7 +897,7 @@ void main() {
     test('engine stopped event does NOT override a play intent', () async {
       final session = _session(1);
       final snap = _snapshotWithItems(session,
-          [_item(sessionId: 1, exerciseId: 10, position: 0)], [_exercise(10)]);
+          [_item(sessionId: 1, movementId: 10, position: 0)], [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
       addTearDown(cubit.close);
@@ -920,8 +920,8 @@ void main() {
     test('resets playingIndex to 0 from middle of playlist', () async {
       final session = _session(1);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0),
-        _item(sessionId: 1, exerciseId: 11, position: 1),
+        _item(sessionId: 1, movementId: 10, position: 0),
+        _item(sessionId: 1, movementId: 11, position: 1),
       ];
       final snap =
           _snapshotWithItems(session, items, [_exercise(10), _exercise(11)]);
@@ -941,7 +941,7 @@ void main() {
     test('clears isFinished after session ends', () async {
       final session = _session(1);
       final snap = _snapshotWithItems(session,
-          [_item(sessionId: 1, exerciseId: 10, position: 0)], [_exercise(10)]);
+          [_item(sessionId: 1, movementId: 10, position: 0)], [_exercise(10)]);
       final cubit = _makeCubit(snap);
       addTearDown(cubit.close);
 
@@ -962,7 +962,7 @@ void main() {
     test('emits isPlaying false and calls stop on audio service', () async {
       final session = _session(1);
       final snap = _snapshotWithItems(session,
-          [_item(sessionId: 1, exerciseId: 10, position: 0)], [_exercise(10)]);
+          [_item(sessionId: 1, movementId: 10, position: 0)], [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
       addTearDown(cubit.close);
@@ -983,7 +983,7 @@ void main() {
     test('emits isPlaying true and resumes audio service', () async {
       final session = _session(1);
       final snap = _snapshotWithItems(session,
-          [_item(sessionId: 1, exerciseId: 10, position: 0)], [_exercise(10)]);
+          [_item(sessionId: 1, movementId: 10, position: 0)], [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final cubit = _makeCubit(snap, audioService: audioService);
       addTearDown(cubit.close);
@@ -1001,7 +1001,7 @@ void main() {
     test('is a no-op when no current track (empty playlist)', () async {
       final session = _session(1);
       final snap = DomainSnapshot(
-          sessionsById: {1: session}, itemsBySessionId: {}, exercisesById: {});
+          sessionsById: {1: session}, itemsBySessionId: {}, movementsById: {});
       final cubit = _makeCubit(snap);
       addTearDown(cubit.close);
 
@@ -1016,7 +1016,7 @@ void main() {
         () async {
       final session = _session(1);
       final snap = _snapshotWithItems(session,
-          [_item(sessionId: 1, exerciseId: 10, position: 0)], [_exercise(10)]);
+          [_item(sessionId: 1, movementId: 10, position: 0)], [_exercise(10)]);
       final audioService = FakeAudioPlayerService();
       final completer = Completer<void>();
       audioService.resumeCompleter = completer;
@@ -1051,7 +1051,7 @@ void main() {
         () async {
       final session = _session(1);
       final snap = _snapshotWithItems(session,
-          [_item(sessionId: 1, exerciseId: 10, position: 0)], [_exercise(10)]);
+          [_item(sessionId: 1, movementId: 10, position: 0)], [_exercise(10)]);
       // just_audio-style: play()/resume() futures resolve on pause, not on start.
       final audioService = FakeAudioPlayerService()..completePlayOnPause = true;
       final cubit = _makeCubit(snap, audioService: audioService);
@@ -1090,8 +1090,8 @@ void main() {
     test('changes index and marks isPlaying true', () async {
       final session = _session(1);
       final items = [
-        _item(sessionId: 1, exerciseId: 10, position: 0),
-        _item(sessionId: 1, exerciseId: 11, position: 1),
+        _item(sessionId: 1, movementId: 10, position: 0),
+        _item(sessionId: 1, movementId: 11, position: 1),
       ];
       final snap =
           _snapshotWithItems(session, items, [_exercise(10), _exercise(11)]);
@@ -1108,7 +1108,7 @@ void main() {
     test('ignores out-of-bounds index', () async {
       final session = _session(1);
       final snap = _snapshotWithItems(session,
-          [_item(sessionId: 1, exerciseId: 10, position: 0)], [_exercise(10)]);
+          [_item(sessionId: 1, movementId: 10, position: 0)], [_exercise(10)]);
       final cubit = _makeCubit(snap);
       addTearDown(cubit.close);
 
@@ -1128,8 +1128,8 @@ void main() {
     DomainSnapshot twoTracks() => _snapshotWithItems(
           _session(1),
           [
-            _item(sessionId: 1, exerciseId: 10, position: 0),
-            _item(sessionId: 1, exerciseId: 11, position: 1),
+            _item(sessionId: 1, movementId: 10, position: 0),
+            _item(sessionId: 1, movementId: 11, position: 1),
           ],
           [_exercise(10), _exercise(11)],
         );
@@ -1179,17 +1179,17 @@ void main() {
 
   test('a video not on the device shows its poster (e.g. audio-only tier)',
       () async {
-    const videoMove = Exercise(
+    const videoMove = Movement(
       id: 11,
       name: 'Video',
       audioFileUrl: 'https://audio/11.mp3',
-      media: ExerciseMedia(
+      media: MovementMedia(
           type: 'video',
           src: 'https://cdn/11.mp4',
           poster: 'https://cdn/11.jpg'),
     );
     final snap = _snapshotWithItems(_session(1),
-        [_item(sessionId: 1, exerciseId: 11, position: 0)], [videoMove]);
+        [_item(sessionId: 1, movementId: 11, position: 0)], [videoMove]);
     final cubit = _makeCubit(snap);
     addTearDown(cubit.close);
 
@@ -1213,7 +1213,7 @@ void main() {
         downloadRepository: _FakeDownloadRepo(),
         sessionRepository: _FakeSessionRepo(snap),
         audioCatalogRepository: FakeAudioCatalogRepository(),
-        learntExercisesRepository: FakeLearntExercisesRepository(),
+        learntMovementsRepository: FakeLearntMovementsRepository(),
         notificationService: notification,
       );
       return (cubit, notification);
@@ -1223,8 +1223,8 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 1, position: 0),
-          _item(sessionId: 1, exerciseId: 2, position: 1),
+          _item(sessionId: 1, movementId: 1, position: 0),
+          _item(sessionId: 1, movementId: 2, position: 1),
         ],
         [_exercise(1), _exercise(2)],
       );
@@ -1242,8 +1242,8 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 1, position: 0),
-          _item(sessionId: 1, exerciseId: 2, position: 1),
+          _item(sessionId: 1, movementId: 1, position: 0),
+          _item(sessionId: 1, movementId: 2, position: 1),
         ],
         [_exercise(1), _exercise(2)],
       );
@@ -1262,7 +1262,7 @@ void main() {
     test('pause command pauses playback', () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 1, position: 0)],
+        [_item(sessionId: 1, movementId: 1, position: 0)],
         [_exercise(1)],
       );
       final (cubit, notification) = makeCubitN(snap);
@@ -1278,7 +1278,7 @@ void main() {
     test('play command resumes paused playback', () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 1, position: 0)],
+        [_item(sessionId: 1, movementId: 1, position: 0)],
         [_exercise(1)],
       );
       final (cubit, notification) = makeCubitN(snap);
@@ -1296,7 +1296,7 @@ void main() {
         () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 1, position: 0)],
+        [_item(sessionId: 1, movementId: 1, position: 0)],
         [_exercise(1)],
       );
       final (cubit, notification) = makeCubitN(snap);
@@ -1315,7 +1315,7 @@ void main() {
         () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 1, position: 0)],
+        [_item(sessionId: 1, movementId: 1, position: 0)],
         [_exercise(1)],
       );
       final (cubit, notification) = makeCubitN(snap);
@@ -1334,7 +1334,7 @@ void main() {
       // 2 reps of a 1-rep, 10s clip → a 20s move.
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 1, position: 0, reps: 2)],
+        [_item(sessionId: 1, movementId: 1, position: 0, reps: 2)],
         [_exercise(1, reps: 1)],
       );
       final notification = FakePlayerNotificationService();
@@ -1346,7 +1346,7 @@ void main() {
         downloadRepository: _FakeDownloadRepo(),
         sessionRepository: _FakeSessionRepo(snap),
         audioCatalogRepository: FakeAudioCatalogRepository(),
-        learntExercisesRepository: FakeLearntExercisesRepository(),
+        learntMovementsRepository: FakeLearntMovementsRepository(),
         notificationService: notification,
       );
       addTearDown(cubit.close);
@@ -1366,7 +1366,7 @@ void main() {
         () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 1, position: 0)],
+        [_item(sessionId: 1, movementId: 1, position: 0)],
         [_exercise(1)],
       );
       final (cubit, notification) = makeCubitN(snap);
@@ -1382,8 +1382,8 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 1, position: 0),
-          _item(sessionId: 1, exerciseId: 2, position: 1),
+          _item(sessionId: 1, movementId: 1, position: 0),
+          _item(sessionId: 1, movementId: 2, position: 1),
         ],
         [_exercise(1), _exercise(2)],
       );
@@ -1404,7 +1404,7 @@ void main() {
     test('loadTracks loads the first track without playing it', () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 10, position: 0)],
+        [_item(sessionId: 1, movementId: 10, position: 0)],
         [_exercise(10)],
       );
       final audioService = FakeAudioPlayerService();
@@ -1423,7 +1423,7 @@ void main() {
         () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 10, position: 0)],
+        [_item(sessionId: 1, movementId: 10, position: 0)],
         [_exercise(10)],
       );
       final audioService = FakeAudioPlayerService();
@@ -1448,8 +1448,8 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 10, position: 0),
-          _item(sessionId: 1, exerciseId: 11, position: 1),
+          _item(sessionId: 1, movementId: 10, position: 0),
+          _item(sessionId: 1, movementId: 11, position: 1),
         ],
         [_exercise(10), _exercise(11)],
       );
@@ -1474,8 +1474,8 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 10, position: 0),
-          _item(sessionId: 1, exerciseId: 11, position: 1),
+          _item(sessionId: 1, movementId: 10, position: 0),
+          _item(sessionId: 1, movementId: 11, position: 1),
         ],
         [_exercise(10), _exercise(11)],
       );
@@ -1496,12 +1496,12 @@ void main() {
 
   // ---------- learning mode: "Learnt" moves skip the prompt entirely ----------
 
-  group('learning mode — learnt exercises', () {
+  group('learning mode — learnt movements', () {
     test('a move with nothing to learn from plays without waiting for Go',
         () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 10, position: 0)],
+        [_item(sessionId: 1, movementId: 10, position: 0)],
         [_exercise(10, description: null, videoUrl: null)],
       );
       final cubit = _makeCubit(snap, mode: PlayerMode.learning);
@@ -1517,7 +1517,7 @@ void main() {
         () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 10, position: 0)],
+        [_item(sessionId: 1, movementId: 10, position: 0)],
         [_exercise(10, videoUrl: null)],
       );
       final cubit = _makeCubit(snap, mode: PlayerMode.learning);
@@ -1529,10 +1529,10 @@ void main() {
       expect(cubit.shouldPromptLearningMode, isFalse);
     });
 
-    test('a learnt exercise auto-plays without waiting for Go', () async {
+    test('a learnt movement auto-plays without waiting for Go', () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 10, position: 0)],
+        [_item(sessionId: 1, movementId: 10, position: 0)],
         [_exercise(10)],
       );
       final audioService = FakeAudioPlayerService();
@@ -1540,7 +1540,7 @@ void main() {
         snap,
         audioService: audioService,
         mode: PlayerMode.learning,
-        learntExercisesRepo: FakeLearntExercisesRepository(learntIds: {10}),
+        learntMovementsRepo: FakeLearntMovementsRepository(learntIds: {10}),
       );
       addTearDown(cubit.close);
 
@@ -1551,10 +1551,10 @@ void main() {
       expect(cubit.shouldPromptLearningMode, isFalse);
     });
 
-    test('an unlearnt exercise still pauses and waits for Go', () async {
+    test('an unlearnt movement still pauses and waits for Go', () async {
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 10, position: 0)],
+        [_item(sessionId: 1, movementId: 10, position: 0)],
         [_exercise(10)],
       );
       final audioService = FakeAudioPlayerService();
@@ -1562,7 +1562,7 @@ void main() {
         snap,
         audioService: audioService,
         mode: PlayerMode.learning,
-        learntExercisesRepo: FakeLearntExercisesRepository(learntIds: {}),
+        learntMovementsRepo: FakeLearntMovementsRepository(learntIds: {}),
       );
       addTearDown(cubit.close);
 
@@ -1575,12 +1575,12 @@ void main() {
 
     test('next() auto-plays a learnt track but pauses for an unlearnt one',
         () async {
-      // Exercise 11 (track 1) is learnt; exercise 10 (track 0) is not.
+      // Movement 11 (track 1) is learnt; exercise 10 (track 0) is not.
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 10, position: 0),
-          _item(sessionId: 1, exerciseId: 11, position: 1),
+          _item(sessionId: 1, movementId: 10, position: 0),
+          _item(sessionId: 1, movementId: 11, position: 1),
         ],
         [_exercise(10), _exercise(11)],
       );
@@ -1589,20 +1589,20 @@ void main() {
         snap,
         audioService: audioService,
         mode: PlayerMode.learning,
-        learntExercisesRepo: FakeLearntExercisesRepository(learntIds: {11}),
+        learntMovementsRepo: FakeLearntMovementsRepository(learntIds: {11}),
       );
       addTearDown(cubit.close);
 
       await cubit.loadTracks();
       expect(cubit.state.isPlaying, isFalse,
-          reason: 'track 0 (exercise 10) is not learnt');
+          reason: 'track 0 (movement 10) is not learnt');
 
       cubit.next();
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
       expect(cubit.state.playingIndex, 1);
       expect(cubit.state.isPlaying, isTrue,
-          reason: 'track 1 (exercise 11) is learnt — auto-plays');
+          reason: 'track 1 (movement 11) is learnt — auto-plays');
       expect(cubit.shouldPromptLearningMode, isFalse);
     });
 
@@ -1610,23 +1610,23 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 10, position: 0),
-          _item(sessionId: 1, exerciseId: 11, position: 1),
+          _item(sessionId: 1, movementId: 10, position: 0),
+          _item(sessionId: 1, movementId: 11, position: 1),
         ],
         [_exercise(10), _exercise(11)],
       );
-      final learnt = FakeLearntExercisesRepository(learntIds: {11});
+      final learnt = FakeLearntMovementsRepository(learntIds: {11});
       final cubit = _makeCubit(
         snap,
         audioService: FakeAudioPlayerService(),
         mode: PlayerMode.learning,
-        learntExercisesRepo: learnt,
+        learntMovementsRepo: learnt,
       );
       addTearDown(cubit.close);
       await cubit.loadTracks();
 
       // The user opens the card of move 11 and switches Learnt off.
-      await learnt.setExerciseLearnt(11, false);
+      await learnt.setMovementLearnt(11, false);
       cubit.next();
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(cubit.state.playingIndex, 1);
@@ -1650,8 +1650,8 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 10, position: 0, reps: 1),
-          _item(sessionId: 1, exerciseId: 11, position: 1, reps: 1),
+          _item(sessionId: 1, movementId: 10, position: 0, reps: 1),
+          _item(sessionId: 1, movementId: 11, position: 1, reps: 1),
         ],
         [_exercise(10, reps: 1), _exercise(11, reps: 1)],
       );
@@ -1674,8 +1674,8 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 10, position: 0, reps: 1),
-          _item(sessionId: 1, exerciseId: 11, position: 1, reps: 1),
+          _item(sessionId: 1, movementId: 10, position: 0, reps: 1),
+          _item(sessionId: 1, movementId: 11, position: 1, reps: 1),
         ],
         [_exercise(10, reps: 1), _exercise(11, reps: 1)],
       );
@@ -1700,7 +1700,7 @@ void main() {
       // 2 reps of a 4-rep, 10s clip → each loop is the first 5s of the clip.
       final snap = _snapshotWithItems(
         _session(1),
-        [_item(sessionId: 1, exerciseId: 10, position: 0, reps: 2)],
+        [_item(sessionId: 1, movementId: 10, position: 0, reps: 2)],
         [_exercise(10, reps: 4)],
       );
       final audioService = FakeAudioPlayerService();
@@ -1750,7 +1750,7 @@ void main() {
         _session(1),
         [
           for (var i = 0; i < itemCount; i++)
-            _item(sessionId: 1, exerciseId: 10, position: i, reps: reps),
+            _item(sessionId: 1, movementId: 10, position: i, reps: reps),
         ],
         [_exercise(10, reps: clipReps)],
       );
@@ -1863,9 +1863,9 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 10, position: 0),
-          _item(sessionId: 1, exerciseId: 11, position: 1),
-          _item(sessionId: 1, exerciseId: 12, position: 2),
+          _item(sessionId: 1, movementId: 10, position: 0),
+          _item(sessionId: 1, movementId: 11, position: 1),
+          _item(sessionId: 1, movementId: 12, position: 2),
         ],
         [_exercise(10), _exercise(11), _exercise(12)],
       );
@@ -1896,9 +1896,9 @@ void main() {
       final snap = _snapshotWithItems(
         _session(1),
         [
-          _item(sessionId: 1, exerciseId: 10, position: 0),
-          _item(sessionId: 1, exerciseId: 11, position: 1),
-          _item(sessionId: 1, exerciseId: 12, position: 2),
+          _item(sessionId: 1, movementId: 10, position: 0),
+          _item(sessionId: 1, movementId: 11, position: 1),
+          _item(sessionId: 1, movementId: 12, position: 2),
         ],
         [_exercise(10), _exercise(11), _exercise(12)],
       );
@@ -1944,14 +1944,14 @@ void main() {
             [
               _item(
                   sessionId: 1,
-                  exerciseId: 10,
+                  movementId: 10,
                   position: 0,
                   reps: 5,
                   isTracked: true),
-              _item(sessionId: 1, exerciseId: 11, position: 1),
+              _item(sessionId: 1, movementId: 11, position: 1),
               _item(
                   sessionId: 1,
-                  exerciseId: 10,
+                  movementId: 10,
                   position: 2,
                   reps: 4,
                   isTracked: true),
@@ -2103,8 +2103,8 @@ void main() {
           _snapshotWithItems(
             _session(1),
             [
-              _item(sessionId: 1, exerciseId: 10, position: 0),
-              _item(sessionId: 1, exerciseId: 11, position: 1),
+              _item(sessionId: 1, movementId: 10, position: 0),
+              _item(sessionId: 1, movementId: 11, position: 1),
             ],
             [_exercise(10), _exercise(11)],
           ),
@@ -2180,7 +2180,7 @@ void main() {
           _session(7),
           [
             for (var i = 0; i < 3; i++)
-              _item(sessionId: 7, exerciseId: 10 + i, position: i, reps: reps),
+              _item(sessionId: 7, movementId: 10 + i, position: i, reps: reps),
           ],
           [for (var i = 0; i < 3; i++) _exercise(10 + i, reps: clipReps)],
         );
@@ -2189,14 +2189,14 @@ void main() {
         {FakeAudioPlayerService? audio,
         PlayerMode mode = PlayerMode.athlete,
         FakePlayerNotificationService? notification,
-        FakeLearntExercisesRepository? learnt}) {
+        FakeLearntMovementsRepository? learnt}) {
       final c = _makeCubit(snap,
           audioService: audio,
           mode: mode,
           usage: usage,
           clock: () => now,
           notification: notification,
-          learntExercisesRepo: learnt);
+          learntMovementsRepo: learnt);
       addTearDown(c.close);
       return c;
     }
@@ -2330,7 +2330,7 @@ void main() {
     test('mute and the rep log are logged', () async {
       final snap = _snapshotWithItems(
           _session(7),
-          [_item(sessionId: 7, exerciseId: 10, position: 0, isTracked: true)],
+          [_item(sessionId: 7, movementId: 10, position: 0, isTracked: true)],
           [_exercise(10)]);
       final c = cubit(snap);
       await c.loadTracks();

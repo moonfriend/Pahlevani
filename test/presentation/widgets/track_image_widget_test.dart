@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/domain/entities/audio/training_item_with_audio.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/presentation/widgets/exercise_image_provider.dart';
 import 'package:pahlevani/presentation/widgets/player/track_image_widget.dart';
 
 Widget _wrap(Widget child) =>
     MaterialApp(home: Scaffold(body: SizedBox(height: 400, child: child)));
 
-TrainingItemWithAudio _track({ExerciseMedia media = ExerciseMedia.none}) =>
+TrainingItemWithAudio _track({MovementMedia media = MovementMedia.none}) =>
     TrainingItemWithAudio(
       id: '1',
       title: 'Shena',
@@ -43,7 +43,7 @@ void main() {
         (tester) async {
       const src = '/data/user/0/com.example/files/img_1_abc.jpg';
       await tester.pumpWidget(_wrap(TrackImageWidget(
-        track: _track(media: const ExerciseMedia(type: 'photo', src: src)),
+        track: _track(media: const MovementMedia(type: 'photo', src: src)),
         isPlaying: false,
         onPlayPausePressed: () {},
       )));

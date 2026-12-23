@@ -12,10 +12,15 @@ enum TrainingItemKind {
       values.asNameMap()[name] ?? exercise;
 }
 
+/// Stands in for the id of an item that only exists on this phone. Unique
+/// within its session, and negative so it can't pass for a database id.
+int unsavedItemId(int position) => -1 - position;
+
 class TrainingItem {
-  final int id; // composed: sessionId * 10000 + position
+  /// The database's id, or [unsavedItemId] for an item it doesn't hold.
+  final int id;
   final int sessionId;
-  final int exerciseId;
+  final int movementId;
   final int position;
   final Prescription prescription;
 
@@ -34,7 +39,7 @@ class TrainingItem {
   const TrainingItem({
     required this.id,
     required this.sessionId,
-    required this.exerciseId,
+    required this.movementId,
     required this.position,
     required this.prescription,
     this.isTracked = false,

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
 import 'package:pahlevani/domain/entities/download/download_plan.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
@@ -15,14 +15,14 @@ MovementAudioTrack track(int id, {required int type, required int morshed}) =>
         audioUrl: 'https://cdn/m$morshed-t$type.mp3',
         repetitionsDefault: 1);
 
-ItemDetail item(int position, Exercise exercise) => ItemDetail(
+ItemDetail item(int position, Movement movement) => ItemDetail(
       item: TrainingItem(
           id: 10000 + position,
           sessionId: 1,
-          exerciseId: exercise.id,
+          movementId: movement.id,
           position: position,
           prescription: const RepsPresc(1)),
-      exercise: exercise,
+      movement: movement,
     );
 
 // Morshed 2 recorded types 4 and 5 (+ type 9, not in this session); type 6 is
@@ -35,23 +35,23 @@ final tracks = [
   track(5, type: 4, morshed: 1),
 ];
 
-const videoMove = Exercise(
+const videoMove = Movement(
   id: 1,
   name: 'Shena',
   movementTypeId: 4,
-  media: ExerciseMedia(
+  media: MovementMedia(
       type: 'video',
       src: 'https://cdn/shena.mp4',
       poster: 'https://cdn/shena.jpg'),
   videoUrl: 'https://cdn/shena-howto.mp4',
 );
-const photoMove = Exercise(
+const photoMove = Movement(
   id: 2,
   name: 'Kabbadeh',
   movementTypeId: 5,
-  media: ExerciseMedia(type: 'photo', src: 'https://cdn/kabbadeh.jpg'),
+  media: MovementMedia(type: 'photo', src: 'https://cdn/kabbadeh.jpg'),
 );
-const fallbackMove = Exercise(id: 3, name: 'Meel', movementTypeId: 6);
+const fallbackMove = Movement(id: 3, name: 'Meel', movementTypeId: 6);
 
 final items = [item(0, videoMove), item(1, photoMove), item(2, fallbackMove)];
 
@@ -136,10 +136,10 @@ void main() {
     });
 
     test(
-        "no recording for the movement → the exercise's own audio, exactly "
+        "no recording for the movement → the movement's own audio, exactly "
         'like the player falls back to it', () {
       const ownAudio =
-          Exercise(id: 7, name: 'Custom', audioFileUrl: 'https://cdn/own.mp3');
+          Movement(id: 7, name: 'Custom', audioFileUrl: 'https://cdn/own.mp3');
       final plan = buildSessionDownloadPlan(
           items: [item(0, ownAudio)],
           tracks: tracks,
@@ -150,11 +150,11 @@ void main() {
     });
 
     test('each URL appears once; blank or missing URLs are skipped', () {
-      const blankMedia = Exercise(
+      const blankMedia = Movement(
         id: 4,
         name: 'Blank',
         movementTypeId: 4, // same recording as videoMove
-        media: ExerciseMedia(type: 'video', src: '  ', poster: ''),
+        media: MovementMedia(type: 'video', src: '  ', poster: ''),
         videoUrl: '',
       );
       final plan = buildSessionDownloadPlan(

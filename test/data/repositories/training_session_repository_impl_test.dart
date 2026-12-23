@@ -23,7 +23,7 @@ import 'package:pahlevani/data/datasources/training_session/training_session_loc
 import 'package:pahlevani/data/datasources/training_session/training_session_remote_datasource.dart';
 import 'package:pahlevani/data/models/hive_models.dart';
 import 'package:pahlevani/domain/entities/auth/app_user.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
@@ -38,18 +38,18 @@ import '../../fakes/fake_auth_repository.dart';
 
 class _FakeRemoteDataSource implements TrainingSessionRemoteDataSource {
   final List<Map<String, dynamic>> _sessions;
-  final List<Map<String, dynamic>> _exercises;
+  final List<Map<String, dynamic>> _movements;
   final List<Map<String, dynamic>> _items;
   final bool shouldThrow;
   int fetchCount = 0;
 
   _FakeRemoteDataSource({
     List<Map<String, dynamic>> sessions = const [],
-    List<Map<String, dynamic>> exercises = const [],
+    List<Map<String, dynamic>> movements = const [],
     List<Map<String, dynamic>> items = const [],
     this.shouldThrow = false,
   })  : _sessions = sessions,
-        _exercises = exercises,
+        _movements = movements,
         _items = items;
 
   @override
@@ -60,19 +60,16 @@ class _FakeRemoteDataSource implements TrainingSessionRemoteDataSource {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> fetchExerciseTable() async {
-    if (shouldThrow) throw Exception('network error');
-    return _exercises;
-  }
-
-  @override
   Future<List<Map<String, dynamic>>> fetchTrainingSessionItemTable() async {
     if (shouldThrow) throw Exception('network error');
     return _items;
   }
 
   @override
-  Future<List<Map<String, dynamic>>> fetchMovementTable() async => [];
+  Future<List<Map<String, dynamic>>> fetchMovementTable() async {
+    if (shouldThrow) throw Exception('network error');
+    return _movements;
+  }
 
   @override
   Future<List<Map<String, dynamic>>> fetchMovementInfoTable() async => [];
@@ -164,7 +161,7 @@ class _FakeLocalDataSource implements TrainingSessionLocalDataSource {
   Future<List<Map<String, dynamic>>> getTrainingSessionsTable() async => [];
 
   @override
-  Future<List<Map<String, dynamic>>> getExerciseTable() async => [];
+  Future<List<Map<String, dynamic>>> getMovementTable() async => [];
 
   @override
   Future<List<Map<String, dynamic>>> getTrainingSessionItemTable() async => [];
@@ -297,12 +294,12 @@ class _MemBox<E> implements Box<E> {
 
 class _FakeLocalDatabase extends TrainingSessionLocalDatabase {
   final _MemBox<HiveTrainingSession> _sessionBox;
-  final List<HiveExercise> _exercises;
+  final List<HiveMovement> _movements;
   final _MemBox<HiveTrainingSessionItem> _itemBox;
 
   _FakeLocalDatabase({
     List<TrainingSession> sessions = const [],
-    List<HiveExercise> exercises = const [],
+    List<HiveMovement> movements = const [],
     List<HiveTrainingSessionItem> items = const [],
   })  : _sessionBox = _MemBox(
           {
@@ -310,7 +307,7 @@ class _FakeLocalDatabase extends TrainingSessionLocalDatabase {
               i: HiveTrainingSession.fromDomain(sessions[i])
           },
         ),
-        _exercises = exercises,
+        _movements = movements,
         _itemBox = _MemBox(
           {for (var i = 0; i < items.length; i++) i: items[i]},
         );
@@ -323,7 +320,7 @@ class _FakeLocalDatabase extends TrainingSessionLocalDatabase {
       _itemBox;
 
   @override
-  Future<List<HiveExercise>> getTracks() async => _exercises;
+  Future<List<HiveMovement>> getTracks() async => _movements;
 
   @override
   Future<List<HiveTrainingSessionItem>> getTrainingSessionItems() async =>
@@ -333,7 +330,7 @@ class _FakeLocalDatabase extends TrainingSessionLocalDatabase {
   Future<void> saveTrainingSessions(List<TrainingSession> sessions) async {}
 
   @override
-  Future<void> saveExercises(List<HiveExercise> exercises) async {}
+  Future<void> saveMovements(List<HiveMovement> movements) async {}
 
   @override
   Future<void> saveTrainingSessionItems(
@@ -358,17 +355,14 @@ Map<String, dynamic> _sessionRow(int id, String title) => {
       'created_at': null,
     };
 
-Map<String, dynamic> _exerciseRow(int id, String name) => {
+Map<String, dynamic> _movementRow(int id, String name) => {
       'id': id,
       'name': name,
-      'repetitions': 4,
-      'url': 'https://example.com/$id.mp3',
-      'duration_seconds': 60,
     };
 
-Map<String, dynamic> _itemRow(int sessionId, int exerciseId, int position) => {
+Map<String, dynamic> _itemRow(int sessionId, int movementId, int position) => {
       'training_session_id': sessionId,
-      'exercise_id': exerciseId,
+      'movement_id': movementId,
       'position': position,
       'reps_to_do': 2,
     };
@@ -394,11 +388,11 @@ TrainingSessionRepositoryImpl _makeRepo({
 void main() {
   // ── 1. Remote fetch succeeds ──────────────────────────────────────────────────
   group('fetchTrainingSessions — remote success', () {
-    test('snapshot contains all sessions, exercises, and items from remote',
+    test('snapshot contains all sessions, movements, and items from remote',
         () async {
       final remote = _FakeRemoteDataSource(
         sessions: [_sessionRow(1, 'Chalesh'), _sessionRow(2, 'Chahar-Zarbé')],
-        exercises: [_exerciseRow(10, 'Lunge'), _exerciseRow(11, 'Squat')],
+        movements: [_movementRow(10, 'Lunge'), _movementRow(11, 'Squat')],
         items: [
           _itemRow(1, 10, 0),
           _itemRow(1, 11, 1),
@@ -411,8 +405,8 @@ void main() {
       expect(snap.sessionsById.length, 2);
       expect(snap.sessionsById[1]?.title, 'Chalesh');
       expect(snap.sessionsById[2]?.title, 'Chahar-Zarbé');
-      expect(snap.exercisesById.length, 2);
-      expect(snap.exercisesById[10]?.name, 'Lunge');
+      expect(snap.movementsById.length, 2);
+      expect(snap.movementsById[10]?.name, 'Lunge');
       expect(snap.itemsBySessionId[1]?.length, 2,
           reason: 'session 1 should have 2 items');
       expect(snap.itemsBySessionId[2]?.length, 1,
@@ -422,10 +416,10 @@ void main() {
     test('items are sorted ascending by position', () async {
       final remote = _FakeRemoteDataSource(
         sessions: [_sessionRow(1, 'Test')],
-        exercises: [
-          _exerciseRow(10, 'A'),
-          _exerciseRow(11, 'B'),
-          _exerciseRow(12, 'C'),
+        movements: [
+          _movementRow(10, 'A'),
+          _movementRow(11, 'B'),
+          _movementRow(12, 'C'),
         ],
         items: [
           _itemRow(1, 12, 2), // deliberately out of order
@@ -444,7 +438,7 @@ void main() {
     test('second getTrainingSessions() call reuses in-memory cache', () async {
       final remote = _FakeRemoteDataSource(
         sessions: [_sessionRow(1, 'S')],
-        exercises: [_exerciseRow(10, 'E')],
+        movements: [_movementRow(10, 'E')],
         items: [_itemRow(1, 10, 0)],
       );
       final repo = _makeRepo(remote: remote);
@@ -461,7 +455,7 @@ void main() {
         () async {
       final remote = _FakeRemoteDataSource(
         sessions: [_sessionRow(1, 'S')],
-        exercises: [_exerciseRow(10, 'E')],
+        movements: [_movementRow(10, 'E')],
         items: [_itemRow(1, 10, 0)],
       );
       final repo = _makeRepo(remote: remote);
@@ -484,7 +478,7 @@ void main() {
         description: 'from hive',
         difficulty: 1,
       );
-      final cachedExercise = HiveExercise(id: 20, name: 'Meel', repetitions: 3);
+      final cachedExercise = HiveMovement(id: 20, name: 'Meel', repetitions: 3);
       final cachedItem = HiveTrainingSessionItem(
         trainingSessionId: 99,
         itemId: 20,
@@ -496,15 +490,15 @@ void main() {
         remote: _FakeRemoteDataSource(shouldThrow: true),
         db: _FakeLocalDatabase(
           sessions: [cachedSession],
-          exercises: [cachedExercise],
+          movements: [cachedExercise],
           items: [cachedItem],
         ),
       ).fetchTrainingSessions();
 
       expect(snap.sessionsById[99]?.title, 'Cached Session',
           reason: 'cached session must be returned on remote failure');
-      expect(snap.exercisesById[20]?.name, 'Meel',
-          reason: 'cached exercise must be returned on remote failure');
+      expect(snap.movementsById[20]?.name, 'Meel',
+          reason: 'cached movement must be returned on remote failure');
       expect(snap.itemsBySessionId[99]?.length, 1,
           reason: 'cached item must be present');
     });
@@ -516,7 +510,7 @@ void main() {
           sessions: [
             TrainingSession(id: 1, title: 'S', description: '', difficulty: 1)
           ],
-          exercises: [HiveExercise(id: 5, name: 'E', repetitions: 2)],
+          movements: [HiveMovement(id: 5, name: 'E', repetitions: 2)],
           items: [
             HiveTrainingSessionItem(
                 trainingSessionId: 1, itemId: 5, position: 0, repsToDo: 7)
@@ -550,7 +544,7 @@ void main() {
     test('returns Hive snapshot immediately when Hive has sessions', () async {
       final remote = _FakeRemoteDataSource(
         sessions: [_sessionRow(1, 'Remote')],
-        exercises: [_exerciseRow(10, 'E')],
+        movements: [_movementRow(10, 'E')],
         items: [_itemRow(1, 10, 0)],
       );
       final cachedSession = TrainingSession(
@@ -573,7 +567,7 @@ void main() {
     test('falls through to remote on first launch (empty Hive)', () async {
       final remote = _FakeRemoteDataSource(
         sessions: [_sessionRow(1, 'Remote')],
-        exercises: [_exerciseRow(10, 'E')],
+        movements: [_movementRow(10, 'E')],
         items: [_itemRow(1, 10, 0)],
       );
 
@@ -607,12 +601,12 @@ void main() {
       final snap = await _makeRepo(
         remote: _FakeRemoteDataSource(
           sessions: [_sessionRow(1, 'Server Session')],
-          exercises: [_exerciseRow(10, 'Lunge')],
+          movements: [_movementRow(10, 'Lunge')],
           items: [_itemRow(1, 10, 0)],
         ),
         db: _FakeLocalDatabase(
           sessions: [userSession],
-          exercises: [HiveExercise(id: 10, name: 'Lunge', repetitions: 4)],
+          movements: [HiveMovement(id: 10, name: 'Lunge', repetitions: 4)],
           items: [userItem],
         ),
       ).syncFromRemote();
@@ -643,13 +637,13 @@ void main() {
       final snap = await _makeRepo(
         remote: _FakeRemoteDataSource(
           sessions: [_sessionRow(1, 'Server')],
-          exercises: [_exerciseRow(20, 'Chahar-Zarb')],
+          movements: [_movementRow(20, 'Chahar-Zarb')],
           items: [_itemRow(1, 20, 0)],
         ),
         db: _FakeLocalDatabase(
           sessions: [userSession],
-          exercises: [
-            HiveExercise(id: 20, name: 'Chahar-Zarb', repetitions: 4)
+          movements: [
+            HiveMovement(id: 20, name: 'Chahar-Zarb', repetitions: 4)
           ],
           items: [userItem],
         ),
@@ -657,7 +651,7 @@ void main() {
 
       expect(snap.itemsBySessionId[999], isNotNull,
           reason: 'items for user session must be merged into snapshot');
-      expect(snap.itemsBySessionId[999]!.first.exerciseId, 20);
+      expect(snap.itemsBySessionId[999]!.first.movementId, 20);
       expect(
         (snap.itemsBySessionId[999]!.first.prescription as RepsPresc).count,
         3,
@@ -682,11 +676,11 @@ void main() {
             item: TrainingItem(
               id: 1,
               sessionId: 0,
-              exerciseId: 20,
+              movementId: 20,
               position: 0,
               prescription: RepsPresc(5),
             ),
-            exercise: Exercise(id: 20, name: 'Chahar-Zarb'),
+            movement: Movement(id: 20, name: 'Chahar-Zarb'),
           ),
         ];
 
@@ -707,7 +701,7 @@ void main() {
       expect(row['owner_trainer_id'], 'trainer-1');
 
       expect(remote.replacedItems, hasLength(1));
-      expect(remote.replacedItems.single.items.single['exercise_id'], 20);
+      expect(remote.replacedItems.single.items.single['movement_id'], 20);
       expect(remote.replacedItems.single.items.single['reps_to_do'], 5);
     });
 

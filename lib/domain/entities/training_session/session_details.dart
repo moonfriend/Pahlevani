@@ -1,12 +1,12 @@
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 
 /// A ready-to-render aggregate for the UI (read model).
 class ItemDetail {
   final TrainingItem item;
-  final Exercise exercise;
-  const ItemDetail({required this.item, required this.exercise});
+  final Movement movement;
+  const ItemDetail({required this.item, required this.movement});
 }
 
 class SessionDetail {

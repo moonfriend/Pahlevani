@@ -10,12 +10,12 @@ import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/kashi/kashi_assets.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/tracking/training_history_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
@@ -34,7 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../fakes/fake_audio_catalog_repository.dart';
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_audio_player_service.dart';
 import '../../../fakes/fake_download_repository.dart';
 import '../../../fakes/fake_player_notification_service.dart';
@@ -59,8 +59,8 @@ void _registerFakes(DomainSnapshot snapshot) {
   getIt.registerSingleton<TrainingHistoryRepository>(
       FakeTrainingHistoryRepository());
   getIt.registerSingleton<AudioCatalogRepository>(FakeAudioCatalogRepository());
-  getIt.registerSingleton<LearntExercisesRepository>(
-      FakeLearntExercisesRepository());
+  getIt.registerSingleton<LearntMovementsRepository>(
+      FakeLearntMovementsRepository());
 }
 
 Widget _buildPage(DomainSnapshot snapshot,
@@ -581,7 +581,7 @@ void main() {
 
   testWidgets('a counted move shows its cues and counts star taps',
       (tester) async {
-    const shena = Exercise(
+    const shena = Movement(
       id: 101,
       name: 'Shena',
       audioFileUrl: 'https://example.com/shena.mp3',
@@ -591,7 +591,7 @@ void main() {
     const counted = TrainingItem(
       id: 10001,
       sessionId: 1,
-      exerciseId: 101,
+      movementId: 101,
       position: 1,
       prescription: RepsPresc(40),
       isTracked: true,
@@ -601,7 +601,7 @@ void main() {
       itemsBySessionId: {
         testSession1.id: [counted]
       },
-      exercisesById: {101: shena},
+      movementsById: {101: shena},
     );
     await getIt.reset();
     _registerFakes(snap);
@@ -625,7 +625,7 @@ void main() {
   testWidgets(
       'release 1 (no Rep log): a flagged move still shows the rep counter, '
       'not the timer', (tester) async {
-    const shena = Exercise(
+    const shena = Movement(
       id: 101,
       name: 'Shena',
       audioFileUrl: 'https://example.com/shena.mp3',
@@ -634,7 +634,7 @@ void main() {
     const counted = TrainingItem(
       id: 10001,
       sessionId: 1,
-      exerciseId: 101,
+      movementId: 101,
       position: 1,
       prescription: RepsPresc(40),
       isTracked: true,
@@ -644,7 +644,7 @@ void main() {
       itemsBySessionId: {
         testSession1.id: [counted]
       },
-      exercisesById: {101: shena},
+      movementsById: {101: shena},
     );
     await getIt.reset();
     _registerFakes(snap);
@@ -664,7 +664,7 @@ void main() {
     final emptySnap = DomainSnapshot(
       sessionsById: {testSession1.id: testSession1},
       itemsBySessionId: {},
-      exercisesById: {},
+      movementsById: {},
     );
     await getIt.reset();
     _registerFakes(emptySnap);
@@ -679,7 +679,7 @@ void main() {
     final emptySnap = DomainSnapshot(
       sessionsById: {testSession1.id: testSession1},
       itemsBySessionId: {},
-      exercisesById: {},
+      movementsById: {},
     );
     await getIt.reset();
     _registerFakes(emptySnap);
@@ -699,7 +699,7 @@ void main() {
       itemsBySessionId: {
         testSession1.id: [testItem1]
       },
-      exercisesById: {testExercise1.id: testExercise1},
+      movementsById: {testExercise1.id: testExercise1},
     );
     await getIt.reset();
     _registerFakes(singleItemSnap);
@@ -721,7 +721,7 @@ void main() {
     const counted = TrainingItem(
       id: 10001,
       sessionId: 1,
-      exerciseId: 101,
+      movementId: 101,
       position: 1,
       prescription: RepsPresc(3),
       isTracked: true,
@@ -731,7 +731,7 @@ void main() {
       itemsBySessionId: {
         testSession1.id: [counted]
       },
-      exercisesById: {testExercise1.id: testExercise1},
+      movementsById: {testExercise1.id: testExercise1},
     );
     await getIt.reset();
     _registerFakes(snap);
@@ -765,7 +765,7 @@ void main() {
       itemsBySessionId: {
         testSession1.id: [testItem1]
       },
-      exercisesById: {testExercise1.id: testExercise1},
+      movementsById: {testExercise1.id: testExercise1},
     );
     await getIt.reset();
     _registerFakes(singleItemSnap);
@@ -801,8 +801,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester.pumpWidget(_buildPage(buildTestSnapshot()));
     await _pumpAndLoad(tester);
@@ -838,8 +838,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester.pumpWidget(_buildPage(buildTestSnapshot()));
     await _pumpAndLoad(tester);
@@ -877,8 +877,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester.pumpWidget(_buildPage(buildTestSnapshot()));
     await _pumpAndLoad(tester);
@@ -987,14 +987,14 @@ void main() {
 
   // ── Photo media exercise ───────────────────────────────────────────────────
 
-  testWidgets('renders correctly when exercise has photo media',
+  testWidgets('renders correctly when movement has photo media',
       (tester) async {
-    const photoExercise = Exercise(
+    const photoExercise = Movement(
       id: 201,
       name: 'Photo Move',
       audioFileUrl: 'https://audio.example.com/photo.mp3',
       repetitionsDefault: 2,
-      media: ExerciseMedia(
+      media: MovementMedia(
           type: 'photo', src: 'https://img.example.com/photo.jpg'),
     );
     final photoSnap = DomainSnapshot(
@@ -1004,12 +1004,12 @@ void main() {
           const TrainingItem(
               id: 10001,
               sessionId: 1,
-              exerciseId: 201,
+              movementId: 201,
               position: 1,
               prescription: RepsPresc(2))
         ]
       },
-      exercisesById: {201: photoExercise},
+      movementsById: {201: photoExercise},
     );
     await getIt.reset();
     _registerFakes(photoSnap);
@@ -1049,8 +1049,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester
         .pumpWidget(_buildPage(buildTestSnapshot(), mode: PlayerMode.learning));
@@ -1080,8 +1080,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester
         .pumpWidget(_buildPage(buildTestSnapshot(), mode: PlayerMode.learning));
@@ -1115,8 +1115,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester
         .pumpWidget(_buildPage(buildTestSnapshot(), mode: PlayerMode.learning));
@@ -1149,8 +1149,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester
         .pumpWidget(_buildPage(buildTestSnapshot(), mode: PlayerMode.learning));
@@ -1185,7 +1185,7 @@ void main() {
       itemsBySessionId: {
         testSession1.id: [testItem1] // testExercise1: repetitionsDefault = 3
       },
-      exercisesById: {testExercise1.id: testExercise1},
+      movementsById: {testExercise1.id: testExercise1},
     );
     late FakeAudioPlayerService capturedAudio;
     await getIt.reset();
@@ -1202,8 +1202,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester
         .pumpWidget(_buildPage(singleItemSnap, mode: PlayerMode.zoorkhaneh));
@@ -1254,12 +1254,12 @@ void main() {
           const TrainingItem(
               id: 30001,
               sessionId: 1,
-              exerciseId: 101,
+              movementId: 101,
               position: 1,
               prescription: RepsPresc(7)),
         ]
       },
-      exercisesById: {101: testExercise1},
+      movementsById: {101: testExercise1},
     );
     late FakeAudioPlayerService capturedAudio;
     await getIt.reset();
@@ -1276,8 +1276,8 @@ void main() {
         FakeTrainingHistoryRepository());
     getIt.registerSingleton<AudioCatalogRepository>(
         FakeAudioCatalogRepository());
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
 
     await tester.pumpWidget(_buildPage(customRepsSnap));
     await _pumpAndLoad(tester);

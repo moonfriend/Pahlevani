@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/kashi/kashi_palette.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
-import '../../../domain/entities/training_session/exercise.dart';
+import '../../../domain/entities/training_session/movement.dart';
 import 'exercise_demo_video_player.dart';
 
 /// A Learn item inside the player: the exercise's learning video, starting by
@@ -12,14 +12,14 @@ class LearnView extends StatelessWidget {
   const LearnView({
     super.key,
     required this.topBar,
-    required this.exercise,
+    required this.movement,
     required this.video,
     required this.maxVideoHeight,
     required this.onDone,
   });
 
   final Widget topBar;
-  final Exercise exercise;
+  final Movement movement;
   final String video;
   final double maxVideoHeight;
 
@@ -59,10 +59,10 @@ class LearnView extends StatelessWidget {
                         style: KashiTextStyles.label
                             .copyWith(color: KashiPalette.yellow400)),
                     const SizedBox(height: 4),
-                    Text(exercise.name,
+                    Text(movement.name,
                         style: KashiTextStyles.heading
                             .copyWith(fontSize: 26, color: Colors.white)),
-                    for (final cue in exercise.cues)
+                    for (final cue in movement.cues)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Text('• $cue',

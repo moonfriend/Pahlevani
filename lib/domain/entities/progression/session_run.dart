@@ -62,19 +62,19 @@ class RunLadder extends Equatable {
 class RunSet extends Equatable {
   const RunSet({
     required this.position,
-    required this.exerciseId,
+    required this.movementId,
     required this.progressionId,
     required this.targetReps,
     required this.actualReps,
   });
 
   final int position;
-  final int exerciseId;
+  final int movementId;
   final int? progressionId;
   final int targetReps;
   final int actualReps;
 
   @override
   List<Object?> get props =>
-      [position, exerciseId, progressionId, targetReps, actualReps];
+      [position, movementId, progressionId, targetReps, actualReps];
 }

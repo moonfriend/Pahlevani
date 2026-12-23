@@ -3,14 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/kashi/kashi_assets.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
-import 'package:pahlevani/domain/entities/training_session/exercise.dart';
-import 'package:pahlevani/domain/repositories/learnt_exercises_repository.dart';
+import 'package:pahlevani/domain/entities/training_session/movement.dart';
+import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/presentation/pages/library/learning_card_page.dart';
 import 'package:pahlevani/presentation/pages/library/sample_moves.dart';
 import 'package:pahlevani/presentation/widgets/kashi/kashi_labels.dart';
 import 'package:pahlevani/presentation/widgets/player/learnt_toggle.dart';
 
-import '../../../fakes/fake_learnt_exercises_repository.dart';
+import '../../../fakes/fake_learnt_movements_repository.dart';
 
 final _shena = sampleMoves.firstWhere((m) => m.id == 'shena');
 final _vorod = sampleMoves.firstWhere((m) => m.id == 'vorod');
@@ -42,8 +42,8 @@ Future<void> _pump(WidgetTester tester, SampleMove move,
 void main() {
   setUp(() async {
     await getIt.reset();
-    getIt.registerSingleton<LearntExercisesRepository>(
-        FakeLearntExercisesRepository());
+    getIt.registerSingleton<LearntMovementsRepository>(
+        FakeLearntMovementsRepository());
   });
   tearDown(() => getIt.reset());
 
@@ -148,7 +148,7 @@ void main() {
   }
 
   group('a session\'s move (showLearningCard)', () {
-    const shena = Exercise(
+    const shena = Movement(
       id: 1,
       name: 'Shena',
       titleFa: 'شنا',
@@ -160,7 +160,7 @@ void main() {
     /// Opens the card from a button and records what it returned.
     Future<List<bool>> open(
       WidgetTester tester,
-      Exercise exercise, {
+      Movement movement, {
       int? target,
       int? minutes,
       String actionLabel = 'Got it',
@@ -177,8 +177,8 @@ void main() {
             body: TextButton(
               onPressed: () async => results.add(await showLearningCard(
                 context,
-                LearningMove.fromExercise(exercise,
-                    media: exercise.media,
+                LearningMove.fromMovement(movement,
+                    media: movement.media,
                     learningVideoSrc: null,
                     target: target,
                     minutes: minutes),
@@ -223,7 +223,7 @@ void main() {
     });
 
     testWidgets('a move that is not counted has no reps tag', (tester) async {
-      await open(tester, const Exercise(id: 2, name: 'Charkh'));
+      await open(tester, const Movement(id: 2, name: 'Charkh'));
       expect(find.byType(KashiRepsTag), findsNothing);
       expect(find.text('Lighter'), findsNothing);
     });
@@ -232,7 +232,7 @@ void main() {
         (tester) async {
       await open(
           tester,
-          const Exercise(id: 1, name: 'Shena', variations: [
+          const Movement(id: 1, name: 'Shena', variations: [
             MoveVariation(name: 'Knee shena', level: 'EASIER', reps: 12),
             MoveVariation(name: 'Shena', level: 'STANDARD', reps: 20),
             MoveVariation(name: 'Sar Navazi', level: 'HARDER', reps: 30),
@@ -264,9 +264,9 @@ void main() {
 
     testWidgets('a real move offers the Learnt switch, and it can be undone',
         (tester) async {
-      final repo = FakeLearntExercisesRepository(learntIds: {1});
+      final repo = FakeLearntMovementsRepository(learntIds: {1});
       await getIt.reset();
-      getIt.registerSingleton<LearntExercisesRepository>(repo);
+      getIt.registerSingleton<LearntMovementsRepository>(repo);
       addTearDown(getIt.reset);
 
       await open(tester, shena);
@@ -275,7 +275,7 @@ void main() {
 
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
-      expect(await repo.getLearntExerciseIds(), isNot(contains(1)));
+      expect(await repo.getLearntMovementIds(), isNot(contains(1)));
     });
 
     testWidgets('a Library sample has no Learnt switch', (tester) async {
@@ -297,7 +297,7 @@ void main() {
         'is downloaded', (tester) async {
       await open(
           tester,
-          const Exercise(
+          const Movement(
               id: 1,
               name: 'Shena',
               videoUrl: 'https://example.com/learning/1-shena.mp4'));
@@ -317,7 +317,7 @@ void main() {
   });
 
   group('tablet and web layouts (600px and up)', () {
-    const shena = Exercise(
+    const shena = Movement(
       id: 1,
       name: 'Shena',
       titleFa: 'شنا',
@@ -337,7 +337,7 @@ void main() {
             body: TextButton(
               onPressed: () async => results.add(await showLearningCard(
                   context,
-                  LearningMove.fromExercise(shena,
+                  LearningMove.fromMovement(shena,
                       media: shena.media, learningVideoSrc: null, target: 40))),
               child: const Text('open'),
             ),
@@ -397,7 +397,7 @@ void main() {
             body: TextButton(
               onPressed: () => showLearningCard(
                   context,
-                  LearningMove.fromExercise(shena,
+                  LearningMove.fromMovement(shena,
                       media: shena.media, learningVideoSrc: null)),
               child: const Text('open'),
             ),
