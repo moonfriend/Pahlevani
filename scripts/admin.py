@@ -34,6 +34,8 @@ import pandas as pd
 import streamlit as st
 from botocore.config import Config as BotoConfig
 from mutagen.mp3 import MP3
+from session_items import exercise_labels
+from session_items_ui import Catalog, render_add_form, render_items
 from postgrest.exceptions import APIError
 from supabase import create_client, Client
 
@@ -68,7 +70,6 @@ from progression_admin import (
     parse_standards,
     personal_problems,
     session_problems,
-    set_numbers,
     standards_text,
 )
 from onboarding_cards import (
@@ -626,11 +627,6 @@ def guess_movement_type_id(filename: str, types_df: pd.DataFrame) -> int | None:
     match = types_df[types_df["key"].str.startswith(prefix)]
     return int(match.iloc[0]["id"]) if not match.empty else None
 
-def exercise_label(row: pd.Series, reps: int | None) -> str:
-    """[reps] comes from the default Morshed's recording (recording_reps) —
-    not exercise.repetitions, which no longer matches the recordings."""
-    return f"{row['name']}  ·  {reps if reps is not None else '?'} reps"
-
 def default_recording_lookup():
     """Returns movement_type_id -> the recording a first-time user hears
     (the default Morshed's, else the first recorded), or None."""
@@ -648,15 +644,6 @@ def default_recording_lookup():
 def recording_reps_of(recording: dict | None) -> int | None:
     reps = recording.get("repetitions_default") if recording else None
     return int(reps) if reps is not None else None
-
-def recording_label(row: pd.Series) -> str:
-    """Label for one of possibly several exercise rows under the same movement
-    (e.g. legacy near-duplicates like Mile Aram's 59/60/61). Exercise no
-    longer carries author/duration — that now lives on movement_audio_track,
-    resolved at play time independently of which exercise row is chosen here
-    — so id is the only reliable way left to tell rows apart."""
-    reps = int(row["repetitions"]) if pd.notna(row.get("repetitions")) else "?"
-    return f"exercise {int(row['id'])}  ·  {reps} reps"
 
 # ── Savers ────────────────────────────────────────────────────────────────────
 
@@ -1300,12 +1287,10 @@ def tab_movements():
 # Tab: Sessions
 # ─────────────────────────────────────────────────────────────────────────────
 
-_SB_ITEMS            = "sb_items"           # list[{exercise_id, reps_to_do, is_tracked, uid}]
+_SB_ITEMS            = "sb_items"           # list of items, see session_items.py
 _SB_META             = "sb_meta"            # {title, title_fa, description, difficulty, home_position, needs_meel}
 _SB_MODE             = "sb_mode"            # "new" | "edit"
 _SB_SID              = "sb_sid"             # session id being edited
-_SB_PENDING_OP       = "sb_pending_op"      # deferred remove op applied before next render
-_SB_PENDING_REORDER  = "sb_pending_reorder" # deferred {"from": i, "to": j} applied before position widgets render
 _SB_PENDING_RESET    = "sb_pending_reset"   # deferred metadata reset applied before text_inputs
 
 def _as_bool(value) -> bool:
@@ -1461,160 +1446,21 @@ def tab_sessions():
         "home_position": home_position, "needs_meel": needs_meel,
     }
 
-    # ── Exercise list ─────────────────────────────────────────────────────────
-    st.subheader("Exercises")
-    items: list[dict] = st.session_state.get(_SB_ITEMS, [])
-
+    # ── Items ─────────────────────────────────────────────────────────────────
+    st.subheader("In this session")
     # Namespace widget keys by session id so switching sessions uses fresh keys
     # (browser-side widget state is keyed by widget key, not session state).
-    _kns = st.session_state.get(_SB_SID, "new")
+    _kns = st.session_state.get(_SB_SID) or "new"
 
-    # Apply any pending remove BEFORE widgets are instantiated. (Streamlit
-    # forbids modifying widget-keyed session state after instantiation, so
-    # we defer it to the top of the next render pass.) Reps/tracked widgets
-    # use uid-based keys (not position-based), so keys travel with items on
-    # reorder — no session-state key manipulation needed for those.
-    pending = st.session_state.pop(_SB_PENDING_OP, None)
-    if pending and pending["op"] == "remove":
-        items.pop(pending["i"])
-        st.session_state[_SB_ITEMS] = items
-
-    # Apply any pending reorder the same way — additionally, position widget
-    # keys must be reset to the new order here, before they're instantiated.
-    pending_reorder = st.session_state.pop(_SB_PENDING_REORDER, None)
-    if pending_reorder:
-        moved = items.pop(pending_reorder["from"])
-        items.insert(pending_reorder["to"], moved)
-        st.session_state[_SB_ITEMS] = items
-        for new_i, it in enumerate(items):
-            st.session_state[f"pos_{_kns}_{it['uid']}"] = new_i + 1
-
-    # Build a lookup for display
     ex_by_id: dict[int, pd.Series] = {
         int(r["id"]): r for _, r in exercises.iterrows()
     }
-
-    # Ensure every item has a uid so widget keys are stable across position changes.
-    for idx, it in enumerate(items):
-        if "uid" not in it:
-            it["uid"] = f"legacy_{idx}"
-        it.setdefault("is_tracked", False)
-
-    # Show current list
+    exercise_names = {eid: str(r["name"]) for eid, r in ex_by_id.items()}
     recording_for_type = default_recording_lookup()
 
     def recording_of(ex: pd.Series | None) -> dict | None:
         return recording_for_type(ex.get("type_id")) if ex is not None else None
 
-    ladders = load_ladders()
-    ladder_sets = set_numbers(items)
-
-    for i, item in enumerate(items):
-        ex = ex_by_id.get(item["exercise_id"])
-        is_learn = item.get("kind") == KIND_LEARN
-        ladder = ladders.get(item.get("progression_id"))
-        label = (f"🎓 Learn: {ex['name']}" if is_learn and ex is not None else
-                 f"🪜 {ladder.name}  ·  set {ladder_sets[i]}" if ladder else
-                 exercise_label(ex, recording_reps_of(recording_of(ex))) if ex is not None
-                 else f"exercise {item['exercise_id']}")
-
-        c_name, c_pos, c_reps, c_track, c_rm = st.columns([3.5, 1, 1.5, 1.6, 0.5])
-        c_name.markdown(f"**{i+1}.** {label}")
-
-        new_pos = c_pos.number_input(
-            "Position", min_value=1, max_value=len(items), value=i + 1,
-            key=f"pos_{_kns}_{item['uid']}", label_visibility="collapsed",
-        )
-        if is_learn:
-            c_reps.caption("until learnt")
-        elif ladder:
-            c_reps.caption("reps from the ladder")
-        else:
-            items[i]["reps_to_do"] = c_reps.number_input(
-                "Reps", min_value=1, max_value=999,
-                value=item["reps_to_do"],
-                key=f"reps_{_kns}_{item['uid']}",
-                label_visibility="collapsed",
-            )
-            items[i]["is_tracked"] = c_track.checkbox(
-                "Track in history",
-                value=_as_bool(item.get("is_tracked")),
-                key=f"tracked_{_kns}_{item['uid']}",
-            )
-
-        if c_rm.button("✕", key=f"rm_{_kns}_{i}"):
-            st.session_state[_SB_PENDING_OP] = {"op": "remove", "i": i}
-            st.rerun()
-
-        if new_pos != i + 1:
-            target = max(0, min(len(items) - 1, new_pos - 1))
-            st.session_state[_SB_PENDING_REORDER] = {"from": i, "to": target}
-            st.rerun()
-
-    st.session_state[_SB_ITEMS] = items
-
-    # ── Add exercise (movement → recording) ───────────────────────────────────
-    st.divider()
-    st.markdown("**Add exercise**")
-
-    movements = load_movements()
-    if movements.empty:
-        st.info("No movements found — run the DB migration first.")
-    else:
-        # Only show movements that actually have exercises in the DB
-        mov_ids_with_ex = set(exercises["movement_id"].dropna().astype(int))
-        available_movs = (
-            movements[movements["id"].isin(mov_ids_with_ex)]
-            .sort_values("name")
-        )
-        mov_opts = {
-            str(r.get("name") or f"id {mid}"): mid
-            for mid, r in available_movs.set_index("id").iterrows()
-        }
-
-        chosen_mov_label = st.selectbox(
-            "Movement", list(mov_opts.keys()), key="sb_mov_select"
-        )
-        chosen_mov_id = mov_opts[chosen_mov_label]
-
-        # Filter exercises to this movement
-        mov_exercises = exercises[exercises["movement_id"] == chosen_mov_id]
-
-        if mov_exercises.empty:
-            st.warning("No recordings for this movement.")
-        else:
-            c_rec, c_rep, c_track, c_add = st.columns([4, 1.5, 1.6, 1])
-            rec_opts = {
-                recording_label(r): int(r["id"])
-                for _, r in mov_exercises.iterrows()
-            }
-            chosen_rec_label = c_rec.selectbox(
-                "Recording", list(rec_opts.keys()),
-                key="sb_rec_select", label_visibility="collapsed",
-            )
-            chosen_id = rec_opts[chosen_rec_label]
-            chosen_ex = ex_by_id.get(chosen_id)
-            chosen_def = recording_reps_of(recording_of(chosen_ex)) or 1
-
-            add_reps = c_rep.number_input(
-                "Reps", min_value=1, max_value=999,
-                value=chosen_def, key=f"sb_add_reps_{chosen_id}",
-                label_visibility="collapsed",
-            )
-            add_tracked = c_track.checkbox(
-                "Track in history", key=f"sb_add_tracked_{chosen_id}",
-            )
-            if c_add.button("＋ Add", key="sb_add_btn"):
-                st.session_state[_SB_ITEMS].append({
-                    "exercise_id": chosen_id,
-                    "reps_to_do": add_reps,
-                    "is_tracked": add_tracked,
-                    "uid": uuid.uuid4().hex[:8],
-                })
-                st.rerun()
-
-    # ── Add Learn item / ladder set (migration 0055) ──────────────────────────
-    exercise_names = {eid: str(r["name"]) for eid, r in ex_by_id.items()}
     movement_info = load_movement_info()
 
     def has_learning_video(exercise_id: int) -> bool:
@@ -1623,35 +1469,18 @@ def tab_sessions():
             return False
         return bool(movement_info.get(int(ex["movement_id"]), {}).get("video_url"))
 
-    if load_ladder_rows() is None:
-        st.caption("Learn items and ladder sets need migration 0055 on this database.")
-    else:
-        c_learn, c_ladder = st.columns(2)
-        with c_learn:
-            st.markdown("**Add Learn item**")
-            st.caption("Plays the learning video inside the player, until learnt.")
-            learnable = [eid for eid in exercise_names if has_learning_video(eid)]
-            learn_id = st.selectbox("Exercise with a learning video", learnable,
-                                    format_func=lambda e: f"{exercise_names[e]} (exercise {e})",
-                                    key="sb_learn_select")
-            if st.button("＋ Add Learn item", key="sb_add_learn", disabled=learn_id is None):
-                st.session_state[_SB_ITEMS].append({
-                    "exercise_id": learn_id, "reps_to_do": 1, "is_tracked": False,
-                    "kind": KIND_LEARN, "progression_id": None, "uid": uuid.uuid4().hex[:8]})
-                st.rerun()
-        with c_ladder:
-            st.markdown("**Add ladder set**")
-            st.caption("Add as many as the ladder ever needs. The app hides sets that aren't due yet.")
-            ladder_id = st.selectbox("Ladder", list(ladders), key="sb_ladder_select",
-                                     format_func=lambda i: f"{ladders[i].name} (up to {ladders[i].most_sets} sets)")
-            if st.button("＋ Add set", key="sb_add_ladder_set", disabled=ladder_id is None):
-                first = ladders[ladder_id].levels[0]
-                st.session_state[_SB_ITEMS].append({
-                    # Only what app versions without ladders play.
-                    "exercise_id": first.exercise_id, "reps_to_do": first.standards[0][0],
-                    "is_tracked": False, "kind": KIND_EXERCISE,
-                    "progression_id": ladder_id, "uid": uuid.uuid4().hex[:8]})
-                st.rerun()
+    ladders = load_ladders()
+    catalog = Catalog(
+        exercises=exercise_labels(exercises.to_dict("records")),
+        names=exercise_names,
+        default_reps=lambda eid: recording_reps_of(recording_of(ex_by_id[eid])) or 1,
+        learnable=frozenset(filter(has_learning_video, exercise_names)),
+        ladders=ladders if load_ladder_rows() is not None else None,
+    )
+    st.session_state.setdefault(_SB_ITEMS, [])
+    render_items(_SB_ITEMS, str(_kns), catalog)
+    render_add_form(_SB_ITEMS, catalog)
+    items: list[dict] = st.session_state[_SB_ITEMS]
 
     # ── Duration estimate ─────────────────────────────────────────────────────
     if items:
