@@ -15,7 +15,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from movement_families import Family
+from movement_details import Family
 from progression_admin import KIND_EXERCISE, KIND_LEARN, Ladder
 
 Item = dict[str, Any]

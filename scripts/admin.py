@@ -35,8 +35,8 @@ import streamlit as st
 from botocore.config import Config as BotoConfig
 from mutagen.mp3 import MP3
 from learning_video import encode_learning_video, learning_video_key
-from movement_families import Family
-from movement_families_ui import render_families, show_next
+from movement_details import Family, equipment_by_movement
+from movement_details_ui import Catalogue, reload_fields, render_details
 from session_items import movement_labels
 from session_items_ui import Catalog, render_add_form, render_items
 from postgrest.exceptions import APIError
@@ -219,8 +219,14 @@ def load_family_rows() -> list[dict] | None:
             return None
         raise
 
-def load_families() -> dict[int, Family]:
-    return {family.id: family for family in map(Family.from_row, load_family_rows() or [])}
+def load_families() -> list[Family]:
+    return [Family.from_row(row) for row in load_family_rows() or []]
+
+@st.cache_data(ttl=60)
+def load_equipment_rows() -> list[dict]:
+    """Equipment with the movements that need it (migration 0059)."""
+    return (get_client().table("equipment")
+            .select("*, movement_equipment(movement_id)").order("name").execute().data)
 
 def load_assigned_people(session_id: int) -> set[str]:
     """User ids a personal session is assigned to (migration 0014)."""
@@ -421,6 +427,7 @@ def bust_cache():
     load_path_nodes.clear()
     load_ladder_rows.clear()
     load_family_rows.clear()
+    load_equipment_rows.clear()
     load_movement_info.clear()
     load_path_node_items.clear()
     load_fitness_test_charts.clear()
@@ -704,20 +711,26 @@ def save_rows(table: str, patches: list[dict]) -> int:
 # nature — video encoding state, the info-page form, etc. all key off one id).
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _render_movement_details_form(movement_id: int, mov_row: pd.Series) -> None:
-    st.markdown("**Details**")
-    with st.form(f"movement_edit_form_{movement_id}"):
-        name = st.text_input("Name", value=mov_row.get("name") or "")
-        title_fa = st.text_input("Farsi title", value=mov_row.get("title_fa") or "")
-        if st.form_submit_button("💾 Save details"):
-            get_client().table("movement").update({
-                # Never write a blank name — movement.name is required.
-                "name": name.strip() or mov_row.get("name"),
-                "title_fa": title_fa.strip() or None,
-            }).eq("id", movement_id).execute()
-            st.success("Saved.")
-            bust_cache()
-            st.rerun()
+def _movement_catalogue(movements: pd.DataFrame) -> Catalogue:
+    rows = load_equipment_rows()
+    return Catalogue(
+        names={int(r["id"]): str(r["name"]) for _, r in movements.iterrows()},
+        families=load_families(),
+        equipment=[r["name"] for r in rows],
+        needs=equipment_by_movement(rows),
+    )
+
+
+def _save_movement(details: dict) -> None:
+    try:
+        get_client().rpc("save_movement", {"details": details}).execute()
+    except APIError as exc:
+        st.error(f"Couldn't save: {exc.message}")
+        return
+    bust_cache()
+    reload_fields()
+    st.session_state["mov_message"] = f"✅ **{details['name']}** saved."
+    st.rerun()
 
 
 def _render_movement_video_section(movement_id: int, mov_row: pd.Series) -> None:
@@ -1176,7 +1189,7 @@ def _render_movement_info_section(movement_id: int) -> None:
         )
         st.caption(
             "Old variation notes. The app doesn't show them. Easier and harder "
-            "versions now go in the Families tab, each with its own video."
+            "versions are now movements of one family, each with its own video."
         )
         variation_rows = st.data_editor(
             pd.DataFrame(
@@ -1237,28 +1250,35 @@ def tab_movements():
     if st.button("↺ Reload", key="rel_movements_tab"):
         bust_cache()
 
-    with st.form("add_movement_form", clear_on_submit=True):
-        st.markdown("**Add a movement**")
-        new_name = st.text_input("Name")
-        if st.form_submit_button("＋ Add movement") and new_name.strip():
-            get_client().table("movement").insert({"name": new_name.strip()}).execute()
-            bust_cache()
-            st.rerun()
-
-    st.divider()
+    if message := st.session_state.pop("mov_message", None):
+        st.success(message)
 
     df = load_movements()
+    catalogue = None
+    if load_family_rows() is None:
+        st.info("Adding movements and editing their details needs migrations 0057 and 0059 on this database.")
+    else:
+        catalogue = _movement_catalogue(df)
+        with st.expander("＋ Add a movement"):
+            render_details(None, "", catalogue, _save_movement)
     if df.empty:
         st.warning("No movements found.")
         return
 
-    show = [c for c in ["id", "name", "title_fa", "media_type"] if c in df.columns]
+    if catalogue:
+        place = {m: f"{f.name} {i}/{len(f.movement_ids)}" + (" ⭐" if m == f.main_movement_id else "")
+                 for f in catalogue.families for i, m in enumerate(f.movement_ids, start=1)}
+        df = df.assign(family=df["id"].map(place),
+                       equipment=df["id"].map(lambda m: ", ".join(catalogue.needs.get(m, ()))))
+    show = [c for c in ["id", "name", "title_fa", "family", "equipment", "media_type"] if c in df.columns]
     event = st.dataframe(
         df[show],
         column_config={
             "id":         st.column_config.NumberColumn("ID", width=55),
             "name":       st.column_config.TextColumn("Name", width=190),
             "title_fa":   st.column_config.TextColumn("Farsi title", width=190),
+            "family":     st.column_config.TextColumn("Family", width=150),
+            "equipment":  st.column_config.TextColumn("Equipment", width=130),
             "media_type": st.column_config.TextColumn("Media", width=90),
         },
         use_container_width=True, hide_index=True,
@@ -1276,7 +1296,9 @@ def tab_movements():
         st.divider()
         st.subheader(f"Editing: {mov_row.get('name') or f'id {movement_id}'}")
 
-        _render_movement_details_form(movement_id, mov_row)
+        if catalogue:
+            title_fa = mov_row.get("title_fa")
+            render_details(movement_id, title_fa if isinstance(title_fa, str) else "", catalogue, _save_movement)
         st.divider()
         _render_movement_video_section(movement_id, mov_row)
         st.divider()
@@ -1333,7 +1355,7 @@ def tab_movements():
 # ─────────────────────────────────────────────────────────────────────────────
 
 _SB_ITEMS            = "sb_items"           # list of items, see session_items.py
-_SB_META             = "sb_meta"            # {title, title_fa, description, difficulty, home_position, needs_meel}
+_SB_META             = "sb_meta"            # {title, title_fa, description, difficulty, home_position}
 _SB_MODE             = "sb_mode"            # "new" | "edit"
 _SB_SID              = "sb_sid"             # session id being edited
 _SB_PENDING_RESET    = "sb_pending_reset"   # deferred metadata reset applied before text_inputs
@@ -1350,11 +1372,10 @@ def _sb_reset():
     st.session_state["sb_desc"]    = ""
     st.session_state["sb_diff"]    = 2
     st.session_state["sb_home"]    = None
-    st.session_state["sb_meel"]    = False
     _clear_session_widgets()
     st.session_state[_SB_ITEMS] = []
     st.session_state[_SB_META]  = {"title": "", "title_fa": "", "description": "", "difficulty": 2,
-                                   "home_position": None, "needs_meel": False}
+                                   "home_position": None}
     st.session_state[_SB_SID]   = None
 
 def _clear_session_widgets():
@@ -1427,7 +1448,6 @@ def tab_sessions():
             _diff    = int(s_row.get("difficulty") or 2)
             _home    = s_row.get("home_position")
             _home    = None if _home is None or pd.isna(_home) else int(_home)
-            _meel    = _as_bool(s_row.get("needs_meel"))
             # Directly set widget state BEFORE the widgets render so the fields
             # reflect the newly selected session without needing an extra rerun.
             st.session_state["sb_title"]   = _title
@@ -1435,11 +1455,10 @@ def tab_sessions():
             st.session_state["sb_desc"]    = _desc
             st.session_state["sb_diff"]    = _diff
             st.session_state["sb_home"]    = _home
-            st.session_state["sb_meel"]    = _meel
             st.session_state[_SB_META] = {
                 "title": _title, "title_fa": _titlefa,
                 "description": _desc, "difficulty": _diff,
-                "home_position": _home, "needs_meel": _meel,
+                "home_position": _home,
             }
             st.session_state[_SB_ITEMS] = [
                 {
@@ -1485,14 +1504,11 @@ def tab_sessions():
             key="sb_home",
             help="One session per slot: saving moves any other session out of this slot. "
                  "A trainer-assigned session replaces slot 1 for its trainee.")
-        needs_meel = st.checkbox(
-            "Needs meel", value=bool(meta.get("needs_meel", False)), key="sb_meel",
-            help="Home tags this session for people who don't have meel yet.")
 
     st.session_state[_SB_META] = {
         "title": title, "title_fa": title_fa,
         "description": desc, "difficulty": difficulty,
-        "home_position": home_position, "needs_meel": needs_meel,
+        "home_position": home_position,
     }
 
     # ── Items ─────────────────────────────────────────────────────────────────
@@ -1515,7 +1531,7 @@ def tab_sessions():
 
     ladders = load_ladders()
     catalog = Catalog(
-        movements=movement_labels(movements.to_dict("records"), load_families().values()),
+        movements=movement_labels(movements.to_dict("records"), load_families()),
         names=movement_names,
         default_reps=lambda m: recording_reps_of(recording_of(m)) or 1,
         learnable=frozenset(filter(has_learning_video, movement_names)),
@@ -1542,6 +1558,11 @@ def tab_sessions():
                 all_known = False
         label = f"{total // 60}m {total % 60}s" if all_known else f"~{total // 60}m (some durations unknown)"
         st.metric("Estimated session length", label)
+
+    if load_family_rows() is not None:
+        needs = equipment_by_movement(load_equipment_rows())
+        needed = {e for i in items if i.get("kind") != KIND_LEARN for e in needs.get(i["movement_id"], ())}
+        st.caption(f"Equipment, from its movements: {', '.join(sorted(needed)) or 'none'}")
 
     # ── Who sees it ───────────────────────────────────────────────────────────
     st.subheader("Who sees it")
@@ -1586,7 +1607,6 @@ def tab_sessions():
                 "description": desc.strip(),
                 "difficulty":  difficulty,
                 "home_position": home_position,
-                "needs_meel":  needs_meel,
                 "is_public":   not personal,
             }
 
@@ -1694,7 +1714,7 @@ def tab_ladders():
     if movements.empty:
         st.warning("No movements in the database yet.")
         return
-    movement_names = movement_labels(movements.to_dict("records"), load_families().values())
+    movement_names = movement_labels(movements.to_dict("records"), load_families())
     type_ids = {int(r["id"]): r.get("type_id") for _, r in movements.iterrows()}
     recording_for_type = default_recording_lookup()
 
@@ -1787,48 +1807,6 @@ def _ladder_error(exc: APIError) -> None:
         st.error("People have trained at this level, or a session uses this ladder, so it can't be deleted.")
     else:
         st.error(f"Couldn't save: {exc.message}")
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Tab: Families
-# ─────────────────────────────────────────────────────────────────────────────
-
-def tab_families():
-    st.header("Families")
-    st.caption("Easier and harder versions of one move. Each version is its own movement: give it a "
-               "recording and a learning video in the Movements tab.")
-    if st.button("↺ Reload", key="rel_families"):
-        bust_cache()
-    if load_family_rows() is None:
-        st.info("Families need migration 0059 on this database.")
-        return
-    if message := st.session_state.pop("fam_message", None):
-        st.success(message)
-    movements = load_movements()
-    names = {} if movements.empty else movement_labels(movements.to_dict("records"))
-    videos = frozenset(m for m, info in load_movement_info().items() if info.get("video_url"))
-    render_families(load_families(), names, videos, _save_family, _delete_family)
-
-
-def _save_family(payload: dict) -> None:
-    try:
-        saved = get_client().rpc("save_movement_family", {"family": payload}).execute().data
-    except APIError as exc:
-        st.error(f"Couldn't save: {exc.message}")
-        return
-    _family_done(int(saved), f"✅ Family **{payload['name']}** saved.")
-
-
-def _delete_family(family_id: int) -> None:
-    get_client().table("movement_family").delete().eq("id", family_id).execute()
-    _family_done(None, "Family deleted.")
-
-
-def _family_done(show: int | None, message: str) -> None:
-    bust_cache()
-    show_next(show)
-    st.session_state["fam_message"] = message
-    st.rerun()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3988,7 +3966,7 @@ def main():
     project_id = SUPABASE_URL.split("//")[-1].split(".")[0]
     st.caption(f"Supabase · `{project_id}`")
 
-    t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18 = st.tabs([
+    t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17 = st.tabs([
         "🤸  Movements",
         "📋  Sessions",
         "🗺️  Path",
@@ -4006,7 +3984,6 @@ def main():
         "🔓  Activation",
         "🔬  Usage study",
         "🪜  Ladders",
-        "👪  Families",
     ])
     with t1: tab_movements()
     with t2: tab_sessions()
@@ -4025,7 +4002,6 @@ def main():
     with t15: tab_activation()
     with t16: tab_usage_study()
     with t17: tab_ladders()
-    with t18: tab_families()
 
 
 if __name__ == "__main__":

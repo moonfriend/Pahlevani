@@ -1,6 +1,6 @@
 import unittest
 
-from movement_families import Family
+from movement_details import Family
 from progression_admin import Ladder, Level
 from session_items import (
     insert_items,
