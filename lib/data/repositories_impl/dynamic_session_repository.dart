@@ -6,7 +6,7 @@ import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
 import 'package:pahlevani/domain/repositories/skill_repository.dart';
-import 'package:pahlevani/domain/repositories/session_run_repository.dart';
+import 'package:pahlevani/domain/repositories/performed_session_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/usecases/skill/skill_position.dart';
 import 'package:pahlevani/domain/usecases/skill/resolve_session_items.dart';
@@ -21,17 +21,17 @@ class DynamicSessionRepository implements TrainingSessionRepository {
   DynamicSessionRepository({
     required TrainingSessionRepository stored,
     required SkillRepository skills,
-    required SessionRunRepository runs,
+    required PerformedSessionRepository performed,
     required LearntMovementsRepository learnt,
     this.enabled = ReleaseFeatures.skill,
   })  : _stored = stored,
         _skills = skills,
-        _runs = runs,
+        _performed = performed,
         _learnt = learnt;
 
   final TrainingSessionRepository _stored;
   final SkillRepository _skills;
-  final SessionRunRepository _runs;
+  final PerformedSessionRepository _performed;
   final LearntMovementsRepository _learnt;
   final bool enabled;
 
@@ -46,7 +46,7 @@ class DynamicSessionRepository implements TrainingSessionRepository {
     final (stored, _, _) = await (
       _stored.syncFromRemote(),
       enabled ? _skills.sync() : Future<void>.value(),
-      enabled ? _runs.sync() : Future<void>.value(),
+      enabled ? _performed.sync() : Future<void>.value(),
     ).wait;
     return _resolve(stored);
   }
@@ -54,7 +54,7 @@ class DynamicSessionRepository implements TrainingSessionRepository {
   Future<DomainSnapshot> _resolve(DomainSnapshot stored) async {
     if (!enabled) return _withoutDynamicSessions(stored);
     final skills = await _skills.getSkills();
-    final runs = await _runs.getRuns();
+    final performed = await _performed.getSessions();
     final learnt = await _learnt.getLearntMovementIds();
     // A level whose exercise isn't here can't be played; its fallback can.
     final playable = {
@@ -65,7 +65,8 @@ class DynamicSessionRepository implements TrainingSessionRepository {
           skill.id: skill,
     };
     final steps = {
-      for (final skill in playable.values) skill.id: skillStep(skill, runs),
+      for (final skill in playable.values)
+        skill.id: skillStep(skill, performed),
     };
     return DomainSnapshot(
       sessionsById: {...stored.sessionsById},

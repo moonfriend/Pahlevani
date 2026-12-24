@@ -2,45 +2,41 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/kashi/kashi_colors.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
-import '../../../domain/entities/skill/skill_set.dart';
+import '../../../domain/entities/performed_session/played_item.dart';
 import '../../widgets/kashi/kashi_action_button.dart';
 import '../../widgets/kashi/kashi_stepper_button.dart';
 
-/// The end of a skill session: every set with the reps the audio got to,
-/// to confirm or correct in one go. The next session is worked out from
-/// these numbers, so leaving without Save changes nothing.
+/// The end of a session: every counted move with the reps the player got to,
+/// to confirm or correct in one go. The next session is worked out from these
+/// numbers. Leaving with Back keeps them as they were counted.
 ///
 /// No comparison with last time, by design.
 class ConfirmRepsPage extends StatefulWidget {
-  const ConfirmRepsPage(
-      {super.key,
-      required this.sets,
-      required this.onSave,
-      required this.onSkip});
+  const ConfirmRepsPage({super.key, required this.items, required this.onSave});
 
-  final List<SkillSet> sets;
+  final List<PlayedItem> items;
 
-  /// The confirmed reps, one per set.
+  /// The confirmed reps, one per item.
   final ValueChanged<List<int>> onSave;
-  final VoidCallback onSkip;
 
   @override
   State<ConfirmRepsPage> createState() => _ConfirmRepsPageState();
 }
 
 class _ConfirmRepsPageState extends State<ConfirmRepsPage> {
-  late final List<int> _reps = [for (final s in widget.sets) s.reached];
+  late final List<int> _reps = [for (final i in widget.items) i.done];
 
   static const double _maxContentWidth = 560;
 
   void _change(int set, int by) => setState(() => _reps[set] += by);
 
-  /// "Wall push-up · set 2": sets are counted per skill.
+  /// "Wall push-up · set 2"; a move that is there once needs no number.
   String _name(int i) {
-    final set = widget.sets[i];
-    final number =
-        widget.sets.take(i + 1).where((s) => s.skillId == set.skillId).length;
-    return '${set.movementName} · set $number';
+    final item = widget.items[i];
+    bool isSameMove(PlayedItem other) => other.movementId == item.movementId;
+    if (widget.items.where(isSameMove).length == 1) return item.movementName;
+    final number = widget.items.take(i + 1).where(isSameMove).length;
+    return '${item.movementName} · set $number';
   }
 
   @override
@@ -69,11 +65,11 @@ class _ConfirmRepsPageState extends State<ConfirmRepsPage> {
                           style: KashiTextStyles.body
                               .copyWith(fontSize: 14, color: colors.textBody)),
                       const SizedBox(height: 18),
-                      for (var i = 0; i < widget.sets.length; i++)
+                      for (var i = 0; i < widget.items.length; i++)
                         _SetRow(
                           key: ValueKey('confirm-set-$i'),
                           name: _name(i),
-                          target: widget.sets[i].target,
+                          target: widget.items[i].asked,
                           reps: _reps[i],
                           onFewer: _reps[i] > 0 ? () => _change(i, -1) : null,
                           onMore: () => _change(i, 1),
@@ -83,25 +79,9 @@ class _ConfirmRepsPageState extends State<ConfirmRepsPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      KashiActionButton(
-                          label: 'Save',
-                          onPressed: () =>
-                              widget.onSave(List.unmodifiable(_reps))),
-                      TextButton(
-                        onPressed: widget.onSkip,
-                        style: TextButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                            foregroundColor: colors.textMuted,
-                            shape: const RoundedRectangleBorder()),
-                        child: Text('Skip logging',
-                            style: KashiTextStyles.ui
-                                .copyWith(color: colors.textMuted)),
-                      ),
-                    ],
-                  ),
+                  child: KashiActionButton(
+                      label: 'Save',
+                      onPressed: () => widget.onSave(List.unmodifiable(_reps))),
                 ),
               ],
             ),

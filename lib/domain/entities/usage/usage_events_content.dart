@@ -305,3 +305,19 @@ final class MorshedChosen extends UsageEvent {
   Map<String, Object?> get props =>
       {'morshed_id': morshedId, 'from': from.wire};
 }
+
+/// A stop on the Path was opened.
+final class PathNodeOpened extends UsageEvent {
+  const PathNodeOpened({required this.nodeId, required this.kind});
+
+  final int nodeId;
+
+  /// `godar` or `milestone`.
+  final String kind;
+
+  @override
+  String get name => 'path.node_opened';
+
+  @override
+  Map<String, Object?> get props => {'node_id': nodeId, 'kind': kind};
+}

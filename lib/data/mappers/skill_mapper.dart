@@ -1,8 +1,8 @@
 import 'package:pahlevani/data/mappers/movement_id.dart';
 import 'package:pahlevani/domain/entities/skill/skill.dart';
-import 'package:pahlevani/domain/entities/skill/session_run.dart';
+import 'package:pahlevani/domain/entities/performed_session/performed_session.dart';
 
-/// JSON ↔ skills and runs. The device keeps the server's own row shapes, so
+/// JSON ↔ skills and performed sessions. The device keeps the server's own row shapes, so
 /// one mapping serves both.
 
 Skill skillFromRow(Map<String, dynamic> row) {
@@ -32,62 +32,50 @@ Skill skillFromRow(Map<String, dynamic> row) {
   );
 }
 
-/// The argument of `save_session_run`, also how a run is kept on the device.
-Map<String, dynamic> runToJson(SessionRun run) => {
-      'session_id': run.sessionId,
-      'session_title': run.sessionTitle,
-      'completed_at': run.completedAt.toUtc().toIso8601String(),
-      'skills': [
-        for (final l in run.skills)
+/// The argument of `save_performed_session`, also how a session is kept on
+/// the device.
+Map<String, dynamic> performedSessionToJson(PerformedSession session) => {
+      'training_session_id': session.sessionId,
+      'path_node_id': session.pathNodeId,
+      'started_at': session.startedAt.toUtc().toIso8601String(),
+      'completed_at': session.completedAt?.toUtc().toIso8601String(),
+      'items': [
+        for (final i in session.items)
           {
-            'skill_id': l.skillId,
-            'level_id': l.levelId,
-            'went_back_a_level': l.wentBackALevel,
-          }
-      ],
-      'sets': [
-        for (final s in run.sets)
-          {
-            'position': s.position,
-            'movement_id': s.movementId,
-            'skill_id': s.skillId,
-            'target_reps': s.targetReps,
-            'actual_reps': s.actualReps,
+            'position': i.position,
+            'movement_id': i.movementId,
+            'skill_level_id': i.skillLevelId,
+            'asked': i.asked,
+            'done': i.done,
           }
       ],
     };
 
-SessionRun runFromJson(Map<String, dynamic> json) =>
-    _run(json, json['skills'] as List? ?? const [], json['sets'] as List);
+PerformedSession performedSessionFromJson(Map<String, dynamic> json) =>
+    _performedSession(json, json['items'] as List);
 
-/// A `session_run` row with its two child tables embedded.
-SessionRun runFromRow(Map<String, dynamic> row) => _run(
-    row,
-    row['session_run_progression'] as List? ?? const [],
-    row['session_run_set'] as List? ?? const []);
+/// A `performed_session` row with its items embedded.
+PerformedSession performedSessionFromRow(Map<String, dynamic> row) =>
+    _performedSession(row, row['performed_session_item'] as List);
 
-SessionRun _run(
-        Map<String, dynamic> run, List<dynamic> skills, List<dynamic> sets) =>
-    SessionRun(
-      sessionId: (run['session_id'] as num?)?.toInt(),
-      sessionTitle: run['session_title'] as String,
-      completedAt: DateTime.parse(run['completed_at'] as String).toUtc(),
-      skills: [
-        for (final l in skills.cast<Map<String, dynamic>>())
-          RunSkill(
-            skillId: (l['skill_id'] as num).toInt(),
-            levelId: (l['level_id'] as num).toInt(),
-            wentBackALevel: l['went_back_a_level'] as bool? ?? false,
-          )
-      ],
-      sets: [
-        for (final s in sets.cast<Map<String, dynamic>>())
-          RunSet(
-            position: (s['position'] as num).toInt(),
-            movementId: movementIdOf(s),
-            skillId: (s['skill_id'] as num?)?.toInt(),
-            targetReps: (s['target_reps'] as num).toInt(),
-            actualReps: (s['actual_reps'] as num).toInt(),
-          )
-      ]..sort((a, b) => a.position.compareTo(b.position)),
-    );
+PerformedSession _performedSession(
+    Map<String, dynamic> session, List<dynamic> items) {
+  final completedAt = session['completed_at'] as String?;
+  return PerformedSession(
+    sessionId: (session['training_session_id'] as num?)?.toInt(),
+    pathNodeId: (session['path_node_id'] as num?)?.toInt(),
+    startedAt: DateTime.parse(session['started_at'] as String).toUtc(),
+    completedAt:
+        completedAt == null ? null : DateTime.parse(completedAt).toUtc(),
+    items: [
+      for (final i in items.cast<Map<String, dynamic>>())
+        PerformedItem(
+          position: (i['position'] as num).toInt(),
+          movementId: movementIdOf(i),
+          skillLevelId: (i['skill_level_id'] as num?)?.toInt(),
+          asked: (i['asked'] as num).toInt(),
+          done: (i['done'] as num).toInt(),
+        )
+    ]..sort((a, b) => a.position.compareTo(b.position)),
+  );
+}

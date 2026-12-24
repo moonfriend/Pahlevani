@@ -6,12 +6,11 @@ enum PathNodeStatus { notStarted, inProgress, done }
 /// Derived from item progress, not a stored flag — always consistent (an
 /// admin adding a new item to an already-"done" node can't leave it stuck
 /// complete). A node with zero items is [PathNodeStatus.notStarted], not
-/// vacuously done. A session item done fewer times than asked makes its
-/// node [PathNodeStatus.inProgress].
+/// vacuously done. When a class counts as done: see `ClassProgress`.
 PathNodeStatus derivePathNodeStatus(PathNode node, PathProgress progress) {
   if (node.items.isEmpty) return PathNodeStatus.notStarted;
-  final doneCount = node.items.where(progress.isItemDone).length;
-  if (doneCount == node.items.length) return PathNodeStatus.done;
-  final anyStarted = node.items.any((item) => progress.doneCount(item.id) > 0);
-  return anyStarted ? PathNodeStatus.inProgress : PathNodeStatus.notStarted;
+  if (node.items.every(progress.isItemDone)) return PathNodeStatus.done;
+  return node.items.any(progress.isItemStarted)
+      ? PathNodeStatus.inProgress
+      : PathNodeStatus.notStarted;
 }

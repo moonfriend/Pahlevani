@@ -76,6 +76,7 @@ final List<UsageEvent> samples = [
   const ProfileTrackingToggled(on: false),
   const SettingsThemeChanged(mode: 'dark'),
   const MorshedChosen(morshedId: 2, from: MorshedSource.preview),
+  const PathNodeOpened(nodeId: 10, kind: 'godar'),
   // C — session & player
   const SessionPreviewed(sessionId: 7, source: PreviewSource.home, moves: 12),
   const PreviewMoveOpened(sessionId: 7, movementId: 3, position: 2),

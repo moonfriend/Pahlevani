@@ -25,16 +25,15 @@ import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
 import 'package:pahlevani/domain/services/player_notification_service.dart';
 import 'package:pahlevani/domain/usecases/tracking/detect_tracked_movements.dart';
-import 'package:pahlevani/domain/usecases/path/record_session_on_path.dart';
 import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/presentation/bloc/player/session_player_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/move_progress_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/player_mode.dart';
 import 'package:pahlevani/domain/entities/skill/skill_progress.dart';
-import 'package:pahlevani/domain/entities/skill/skill_set.dart';
-import 'package:pahlevani/domain/repositories/session_run_repository.dart';
-import 'package:pahlevani/domain/usecases/skill/finish_skill_run.dart';
+import 'package:pahlevani/domain/entities/performed_session/played_item.dart';
+import 'package:pahlevani/domain/repositories/performed_session_repository.dart';
+import 'package:pahlevani/domain/usecases/performed_session/save_performed_session.dart';
 import 'package:pahlevani/presentation/pages/session_flow/complete_page.dart';
 import 'package:pahlevani/presentation/pages/session_flow/confirm_reps_page.dart';
 import 'package:pahlevani/presentation/widgets/player/learn_view.dart';
@@ -73,10 +72,14 @@ class AudioPlayerPage extends StatefulWidget {
     super.key,
     required this.trainingSession,
     required this.mode,
+    this.pathNodeId,
     this.repLogging = ReleaseFeatures.repLogging,
   });
   final TrainingSession trainingSession;
   final PlayerMode mode;
+
+  /// The stop on the Path this was started from, which it then counts for.
+  final int? pathNodeId;
 
   /// Whether counted moves open the Rep log; see [ReleaseFeatures].
   final bool repLogging;
@@ -101,6 +104,17 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
   bool _fullscreen = false;
   bool? _landscapePhone;
   final _stageKey = GlobalKey();
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  /// The person is being asked about leaving, or is on the way out.
+  bool _leaving = false;
+  bool _learnEndedMeanwhile = false;
+
+  /// Whether the video fills the screen right now.
+  bool _isFullscreen(SessionPlayerState state) =>
+      _fullscreen &&
+      state is! PlayerLearning &&
+      _showsVideo(state.currentTrack);
 
   @override
   void didChangeDependencies() {
@@ -270,44 +284,63 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     }
   }
 
-  /// Every skill set of this run on one screen; null when left unconfirmed.
-  Future<List<int>?> _confirmReps(BuildContext context, List<SkillSet> sets) =>
-      Navigator.push<List<int>>(
-        context,
-        MaterialPageRoute(
-          settings: AppRoutes.settings(AppRoutes.confirmReps),
-          builder: (routeContext) => ConfirmRepsPage(
-            sets: sets,
-            onSave: (reps) => Navigator.pop(routeContext, reps),
-            onSkip: () => Navigator.pop(routeContext),
-          ),
+  /// This run's items, with the reps of the counted ones confirmed. Leaving
+  /// that screen unconfirmed keeps what the player counted.
+  Future<List<PlayedItem>> _confirmedItems(BuildContext context) async {
+    final items = _cubit.playedItems;
+    final toConfirm = [
+      for (final i in items)
+        if (i.needsConfirming) i
+    ];
+    if (toConfirm.isEmpty) return items;
+    final reps = await Navigator.push<List<int>>(
+      context,
+      MaterialPageRoute(
+        settings: AppRoutes.settings(AppRoutes.confirmReps),
+        builder: (routeContext) => ConfirmRepsPage(
+          items: toConfirm,
+          onSave: (reps) => Navigator.pop(routeContext, reps),
         ),
-      );
-
-  /// Stores the confirmed reps, which moves the skills, and returns where
-  /// that leaves the person. Asks first where the start of a level went
-  /// badly wrong.
-  Future<List<SkillProgress>> _saveSkillRun(BuildContext context,
-      List<SkillSet> sets, List<int> confirmed, DateTime completedAt) async {
-    final finish = FinishSkillRun(
-      sessions: getIt<TrainingSessionRepository>(),
-      runs: getIt<SessionRunRepository>(),
+      ),
     );
-    final run = FinishSkillRun.runOf(
-        session: _session,
-        sets: sets,
-        actual: confirmed,
-        completedAt: completedAt);
+    if (reps == null) return items;
+    final byIndex = {
+      for (final (n, item) in toConfirm.indexed) item.index: reps[n]
+    };
+    return [for (final i in items) i.withDone(byIndex[i.index] ?? i.done)];
+  }
+
+  /// Keeps what was done, which moves the skills and the Path, and returns
+  /// where that leaves the skills. [completedAt] is null when the session
+  /// was left in the middle.
+  Future<List<SkillProgress>> _save(
+      BuildContext context, List<PlayedItem> items,
+      {DateTime? completedAt}) async {
+    final startedAt = _cubit.startedAt;
+    // Zoorkhaneh mode has no items to keep.
+    if (items.isEmpty || startedAt == null) return const [];
+    if (!getIt.isRegistered<PerformedSessionRepository>()) {
+      AppLogger.e('Could not save the session',
+          error: StateError('PerformedSessionRepository is not registered'));
+      return const [];
+    }
     try {
-      final goBackOn = <int>{};
-      for (final skill in await finish.skillsToAskAbout(run)) {
-        if (!context.mounted) return const [];
-        if (await _asksForPreviousLevel(context)) goBackOn.add(skill.id);
+      final skills = await SavePerformedSession(
+        sessions: getIt<TrainingSessionRepository>(),
+        performed: getIt<PerformedSessionRepository>(),
+      )(SavePerformedSession.sessionOf(
+        session: _session,
+        items: items,
+        startedAt: startedAt,
+        completedAt: completedAt,
+        pathNodeId: widget.pathNodeId,
+      ));
+      if (ReleaseFeatures.path && getIt.isRegistered<PathCubit>()) {
+        unawaited(getIt<PathCubit>().reloadProgress());
       }
-      return await finish.save(run, goBackOn: goBackOn);
+      return skills;
     } catch (e, st) {
-      AppLogger.e('Could not save the confirmed reps',
-          error: e, stackTrace: st);
+      AppLogger.e('Could not save the session', error: e, stackTrace: st);
       if (context.mounted) {
         showUsageSnackBar(context, "Couldn't save your reps.",
             key: 'reps_save_failed');
@@ -316,61 +349,80 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     }
   }
 
-  Future<bool> _asksForPreviousLevel(BuildContext context) async =>
-      await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        routeSettings: AppRoutes.settings(AppRoutes.previousLevelQuestion),
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Go back to the previous level?'),
-          content: const Text('This level is still hard. You can train the '
-              'previous one a little longer, or try the same session again.'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Previous level')),
-            FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Try again')),
-          ],
-        ),
-      ) ??
-      false;
-
-  /// Counts the finished session on the Path (if it is one of its items),
-  /// then refreshes the Path tab. Never blocks or fails the Complete screen.
-  Future<void> _recordOnPath(int sessionId) async {
-    if (!ReleaseFeatures.path || !getIt.isRegistered<RecordSessionOnPath>()) {
+  /// Back, in the middle of the session: the drawer and full screen close
+  /// first; then, if something was done, the person decides whether it is
+  /// kept.
+  Future<void> _onBack() async {
+    final scaffold = _scaffoldKey.currentState;
+    if (scaffold != null && scaffold.isEndDrawerOpen) {
+      scaffold.closeEndDrawer();
       return;
     }
-    try {
-      final credited = await getIt<RecordSessionOnPath>()(sessionId);
-      if (credited != null && getIt.isRegistered<PathCubit>()) {
-        await getIt<PathCubit>().reloadProgress();
-      }
-    } catch (e, st) {
-      AppLogger.w('Could not count the session on the Path',
-          error: e, stackTrace: st);
+    if (_isFullscreen(_cubit.state)) {
+      setState(() => _fullscreen = false);
+      return;
     }
+    if (_leaving) return;
+    if (!_cubit.hasUnsavedWork) {
+      Navigator.pop(context);
+      return;
+    }
+    _leaving = true;
+    final wasPlaying = _cubit.state.isPlaying;
+    _cubit.pause();
+    final save = await _asksToSave();
+    if (!mounted) return;
+    if (save == null) {
+      _leaving = false;
+      if (_learnEndedMeanwhile) {
+        _learnEndedMeanwhile = false;
+        unawaited(_cubit.finishLearning(skipped: false));
+      } else if (wasPlaying) {
+        unawaited(_cubit.play());
+      }
+      return;
+    }
+    if (save) {
+      final items = await _confirmedItems(context);
+      if (!mounted) return;
+      await _save(context, items);
+      if (!mounted) return;
+    }
+    Navigator.pop(context);
   }
 
+  /// Null when the person wants to go on training.
+  Future<bool?> _asksToSave() => showDialog<bool>(
+        context: context,
+        routeSettings: AppRoutes.settings(AppRoutes.leaveSessionQuestion),
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Save what you did?'),
+          content: const Text('You are leaving before the end. It won\'t count '
+              'as a finished session.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text("Don't save")),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Save')),
+          ],
+        ),
+      );
+
   /// Records this play-through in local history — always, so the calendar
-  /// and the shamseh count every completed session — with the reps saved in
-  /// the Rep log, then replaces the player with the Complete screen (tile N
+  /// and the shamseh count every completed session — with the confirmed reps, then replaces the player with the Complete screen (tile N
   /// lands in the shamseh).
   Future<void> _handleSessionFinished(BuildContext context) async {
-    final sets = _cubit.skillSets;
-    final confirmed = sets.isEmpty ? null : await _confirmReps(context, sets);
-    if (!mounted || !context.mounted) return;
     final completedAt = DateTime.now();
-    final skills = confirmed == null
-        ? const <SkillProgress>[]
-        : await _saveSkillRun(context, sets, confirmed, completedAt);
+    final items = await _confirmedItems(context);
+    if (!mounted || !context.mounted) return;
+    final skills = await _save(context, items, completedAt: completedAt);
     if (!mounted || !context.mounted) return;
     final logged = {
       ..._cubit.loggedReps,
-      if (confirmed != null)
-        for (final (i, set) in sets.indexed) set.index: confirmed[i],
+      for (final i in items)
+        if (i.needsConfirming) i.index: i.done,
     };
     final tracks = _cubit.state.tracks;
     final historyRepo = getIt<TrainingHistoryRepository>();
@@ -398,7 +450,6 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     if (getIt.isRegistered<TrainingHistoryCubit>()) {
       unawaited(getIt<TrainingHistoryCubit>().load());
     }
-    unawaited(_recordOnPath(_session.id));
     if (!mounted || !context.mounted) return;
     final loggedIndexes = logged.keys.toList()..sort();
     unawaited(Navigator.pushReplacement(
@@ -423,6 +474,16 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_onBack());
+      },
+      child: _page(),
+    );
+  }
+
+  Widget _page() {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _cubit),
@@ -442,6 +503,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
                   state.tracks.isNotEmpty &&
                   !(_fullscreen && _showsVideo(state.currentTrack));
           return Scaffold(
+            key: _scaffoldKey,
             // The player is a lajvard scene, the same in both themes.
             backgroundColor: KashiPalette.lajvard900,
             // Swipe left from the right edge (or the edge arrow): every
@@ -558,8 +620,14 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
             movement: _cubit.movementAt(state.playingIndex)!,
             video: state.video,
             maxVideoHeight: MediaQuery.sizeOf(context).height * .5,
-            onDone: ({required skipped}) =>
-                unawaited(_cubit.finishLearning(skipped: skipped)),
+            onDone: ({required skipped}) {
+              // The next move must not start under the leave question.
+              if (_leaving) {
+                _learnEndedMeanwhile = true;
+                return;
+              }
+              unawaited(_cubit.finishLearning(skipped: skipped));
+            },
           );
         }
         final index = state.playingIndex;
@@ -575,16 +643,9 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
           onToggleFullscreen: hasVideo ? _toggleFullscreen : null,
         );
         if (fullscreen) {
-          // Back leaves full screen, not the session.
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) setState(() => _fullscreen = false);
-            },
-            child: FullscreenScope(
-              key: const ValueKey('player-fullscreen'),
-              child: Center(child: stage),
-            ),
+          return FullscreenScope(
+            key: const ValueKey('player-fullscreen'),
+            child: Center(child: stage),
           );
         }
         return _KashiPlayerView(

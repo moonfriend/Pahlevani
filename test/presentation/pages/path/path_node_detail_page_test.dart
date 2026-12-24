@@ -6,6 +6,7 @@ import 'package:pahlevani/domain/entities/path/path_detail.dart';
 import 'package:pahlevani/domain/entities/path/path_item.dart';
 import 'package:pahlevani/domain/entities/path/path_node.dart';
 import 'package:pahlevani/domain/entities/path/path_node_kind.dart';
+import 'package:pahlevani/domain/entities/performed_session/performed_session.dart';
 import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_session_cubit.dart';
 import 'package:pahlevani/presentation/pages/path/path_node_detail_page.dart';
@@ -14,7 +15,9 @@ import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_download_repository.dart';
 import '../../../fakes/fake_path_progress_repository.dart';
 import '../../../fakes/fake_path_repository.dart';
+import '../../../fakes/fake_skill.dart';
 import '../../../fakes/fake_training_session_repository.dart';
+import '../../../fakes/skill_seed.dart';
 import '../../../fakes/test_seed_data.dart';
 
 PathDetail _buildPath() => const PathDetail(
@@ -35,10 +38,14 @@ PathDetail _buildPath() => const PathDetail(
       ],
     );
 
-(Widget, PathCubit) _buildHarness({Map<int, int> counts = const {}}) {
+(Widget, PathCubit) _buildHarness(
+    {Map<int, int> counts = const {},
+    List<PerformedSession> sessions = const []}) {
   final pathCubit = PathCubit(
     pathRepository: FakePathRepository(_buildPath()),
     progressRepository: FakePathProgressRepository(counts: counts),
+    performedSessions: FakePerformedSessionRepository(sessions),
+    sessions: FakeTrainingSessionRepository(buildTestSnapshot()),
   );
   final trainingSessionCubit = TrainingSessionCubit(
     sessionRepository: FakeTrainingSessionRepository(buildTestSnapshot()),
@@ -99,8 +106,11 @@ void main() {
 
   testWidgets(
       'a session item shows how often it is done and has no tick box — '
-      'finished sessions count it', (tester) async {
-    final (widget, cubit) = _buildHarness(counts: {102: 1});
+      'only sessions started from this stop count', (tester) async {
+    final (widget, cubit) = _buildHarness(sessions: [
+      performed([10], [10], session: 1, node: 10),
+      performed([10], [10], session: 1, at: DateTime(2026, 12, 2)),
+    ]);
     await cubit.initialize();
     await tester.pumpWidget(widget);
     await tester.pump();

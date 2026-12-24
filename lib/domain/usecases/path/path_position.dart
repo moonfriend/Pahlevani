@@ -1,6 +1,5 @@
 import 'package:collection/collection.dart';
 import 'package:pahlevani/domain/entities/path/path_detail.dart';
-import 'package:pahlevani/domain/entities/path/path_item.dart';
 import 'package:pahlevani/domain/entities/path/path_node.dart';
 import 'package:pahlevani/domain/entities/path/path_progress.dart';
 import 'package:pahlevani/domain/usecases/path/path_node_status.dart';
@@ -16,19 +15,3 @@ PathNode? deriveCurrentNode(PathDetail path, PathProgress progress) =>
     path.nodes.firstWhereOrNull((node) =>
         node.items.isNotEmpty &&
         derivePathNodeStatus(node, progress) != PathNodeStatus.done);
-
-/// The item a finished session counts for: the first session item for
-/// [trainingSessionId], in path order, that isn't done enough times yet.
-/// Usually that is on the current stop. Null when the session isn't on the
-/// path or all its items are done.
-SessionPathItem? pickSessionItemToCredit(
-  PathDetail path,
-  PathProgress progress,
-  int trainingSessionId,
-) =>
-    path.nodes
-        .expand((node) => node.items)
-        .whereType<SessionPathItem>()
-        .firstWhereOrNull((item) =>
-            item.trainingSessionId == trainingSessionId &&
-            !progress.isItemDone(item));

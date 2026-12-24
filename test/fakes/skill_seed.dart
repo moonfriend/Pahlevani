@@ -1,6 +1,6 @@
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/entities/skill/skill.dart';
-import 'package:pahlevani/domain/entities/skill/session_run.dart';
+import 'package:pahlevani/domain/entities/performed_session/performed_session.dart';
 import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
@@ -79,20 +79,27 @@ DomainSnapshot buildSkillSnapshot() => DomainSnapshot(
       },
     );
 
-SessionRun skillRun(List<int> target, List<int> actual,
-        {int level = 71, DateTime? at, String title = 'My first push-up'}) =>
-    SessionRun(
-      sessionId: 5,
-      sessionTitle: title,
-      completedAt: at ?? DateTime(2026, 12, 1, 10),
-      skills: [RunSkill(skillId: 7, levelId: level)],
-      sets: [
-        for (var i = 0; i < target.length; i++)
-          RunSet(
-              position: i + 1,
-              movementId: 201,
-              skillId: 7,
-              targetReps: target[i],
-              actualReps: actual[i]),
-      ],
-    );
+/// Sets of [pushUpSkill] and nothing else.
+PerformedSession performed(List<int> asked, List<int> done,
+    {int level = 71,
+    DateTime? at,
+    bool completed = true,
+    int? node,
+    int? session = 5}) {
+  final startedAt = at ?? DateTime(2026, 12, 1, 10);
+  return PerformedSession(
+    sessionId: session,
+    pathNodeId: node,
+    startedAt: startedAt,
+    completedAt: completed ? startedAt.add(const Duration(minutes: 20)) : null,
+    items: [
+      for (var i = 0; i < asked.length; i++)
+        PerformedItem(
+            position: i + 1,
+            movementId: 201,
+            skillLevelId: level,
+            asked: asked[i],
+            done: done[i]),
+    ],
+  );
+}

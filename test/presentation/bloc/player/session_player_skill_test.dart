@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/data/repositories_impl/dynamic_session_repository.dart';
-import 'package:pahlevani/domain/entities/skill/skill_set.dart';
+import 'package:pahlevani/domain/entities/performed_session/played_item.dart';
 import 'package:pahlevani/presentation/bloc/player/player_mode.dart';
 import 'package:pahlevani/presentation/bloc/player/session_player_cubit.dart';
 
@@ -24,18 +24,18 @@ class _Downloads extends FakeDownloadRepository {
 void main() {
   late FakeAudioPlayerService audio;
   late FakeLearntMovementsRepository learnt;
-  late FakeSessionRunRepository runs;
+  late FakePerformedSessionRepository log;
   late _Downloads downloads;
 
   setUp(() {
     audio = FakeAudioPlayerService();
     learnt = FakeLearntMovementsRepository();
-    runs = FakeSessionRunRepository();
+    log = FakePerformedSessionRepository();
     downloads = _Downloads();
   });
 
   Future<SessionPlayerCubit> start(
-      [PlayerMode mode = PlayerMode.learning]) async {
+      [PlayerMode mode = PlayerMode.learning, bool repLogging = true]) async {
     final cubit = SessionPlayerCubit(
       trainingSession: pushUpSession,
       mode: mode,
@@ -44,14 +44,14 @@ void main() {
       sessionRepository: DynamicSessionRepository(
         stored: FakeTrainingSessionRepository(buildSkillSnapshot()),
         skills: FakeSkillRepository([pushUpSkill]),
-        runs: runs,
+        performed: log,
         learnt: learnt,
         enabled: true,
       ),
       audioCatalogRepository: FakeAudioCatalogRepository(),
       learntMovementsRepository: learnt,
       notificationService: FakePlayerNotificationService(),
-      repLogging: true,
+      repLogging: repLogging,
     );
     addTearDown(cubit.close);
     await cubit.loadTracks();
@@ -122,7 +122,7 @@ void main() {
   test('a skill set starts without the learning card, even a new movement',
       () async {
     learnt.learntIds.add(201);
-    runs.runs.add(skillRun([50, 50, 50], [50, 50, 50]));
+    log.sessions.add(performed([50, 50, 50], [50, 50, 50]));
     final cubit = await start();
     cubit.next();
     await settle();
@@ -131,7 +131,7 @@ void main() {
     expect(cubit.state.isPlaying, isTrue);
   });
 
-  test('remembers how far each set got; an unplayed set is 0', () async {
+  test('remembers how far each item got; an unplayed one is 0', () async {
     learnt.learntIds.add(201);
     final cubit = await start();
     cubit.next(); // to set 1
@@ -145,20 +145,68 @@ void main() {
     await settle();
     expect(cubit.state, isA<PlayerReady>());
     expect(cubit.state.playingIndex, 2);
-    const set1 = SkillSet(
-        index: 1,
-        movementId: 201,
-        movementName: 'Wall push-up',
-        skillId: 7,
-        levelId: 71,
-        target: 30,
-        reached: 12);
-    expect(cubit.skillSets.first, set1);
-    expect(cubit.skillSets, hasLength(2));
-    expect(cubit.skillSets.last.reached, 0);
+    expect(cubit.playedItems, const [
+      PlayedItem(
+          index: 0,
+          movementId: 203,
+          movementName: 'Warm-up',
+          asked: 2,
+          done: 0),
+      PlayedItem(
+          index: 1,
+          movementId: 201,
+          movementName: 'Wall push-up',
+          skillLevelId: 71,
+          asked: 30,
+          done: 12,
+          needsConfirming: true),
+      PlayedItem(
+          index: 2,
+          movementId: 204,
+          movementName: 'Neck work',
+          asked: 2,
+          done: 0),
+      PlayedItem(
+          index: 3,
+          movementId: 201,
+          movementName: 'Wall push-up',
+          skillLevelId: 71,
+          asked: 30,
+          done: 0,
+          needsConfirming: true),
+    ]);
   });
 
-  test('Zoorkhaneh mode has nothing to confirm', () async {
-    expect((await start(PlayerMode.zoorkhaneh)).skillSets, isEmpty);
+  test('in the middle of a move, what is done so far is in there', () async {
+    learnt.learntIds.add(201);
+    final cubit = await start();
+    expect(cubit.hasUnsavedWork, isFalse, reason: 'nothing done yet');
+    cubit.next();
+    await settle();
+    audio.emitDuration(const Duration(seconds: 1));
+    await settle();
+    await cubit.seekTo(const Duration(milliseconds: 5500));
+    await settle();
+    expect(cubit.playedItems[1].done, 5);
+    expect(cubit.hasUnsavedWork, isTrue);
+  });
+
+  test('a Learn video is 1 when watched, 0 when skipped', () async {
+    for (final (skipped, done) in [(false, 1), (true, 0)]) {
+      learnt.learntIds.clear();
+      final cubit = await start();
+      cubit.next();
+      await settle();
+      await cubit.finishLearning(skipped: skipped);
+      final learn = cubit.playedItems[1];
+      expect((learn.asked, learn.done), (1, done));
+      expect(learn.needsConfirming, isFalse);
+    }
+  });
+
+  test('Zoorkhaneh mode has nothing to keep', () async {
+    final cubit = await start(PlayerMode.zoorkhaneh);
+    expect(cubit.playedItems, isEmpty);
+    expect(cubit.hasUnsavedWork, isFalse);
   });
 }

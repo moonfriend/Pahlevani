@@ -3,12 +3,18 @@ import 'package:pahlevani/domain/entities/path/path_detail.dart';
 import 'package:pahlevani/domain/entities/path/path_item.dart';
 import 'package:pahlevani/domain/entities/path/path_node.dart';
 import 'package:pahlevani/domain/entities/path/path_node_kind.dart';
-import 'package:pahlevani/domain/entities/path/path_progress.dart';
+import 'package:pahlevani/domain/entities/performed_session/performed_session.dart';
+import 'package:pahlevani/domain/repositories/path/path_progress_repository.dart';
+import 'package:pahlevani/domain/repositories/path_repository.dart';
 import 'package:pahlevani/domain/usecases/path/path_node_status.dart';
 import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 
 import '../../../fakes/fake_path_progress_repository.dart';
 import '../../../fakes/fake_path_repository.dart';
+import '../../../fakes/fake_skill.dart';
+import '../../../fakes/fake_training_session_repository.dart';
+import '../../../fakes/skill_seed.dart';
+import '../../../fakes/test_seed_data.dart';
 
 PathDetail _buildPath() => const PathDetail(
       id: 1,
@@ -36,6 +42,15 @@ PathDetail _buildPath() => const PathDetail(
       ],
     );
 
+PathCubit _cubit(PathRepository path, PathProgressRepository progress,
+        [FakePerformedSessionRepository? performedSessions]) =>
+    PathCubit(
+      pathRepository: path,
+      progressRepository: progress,
+      performedSessions: performedSessions ?? FakePerformedSessionRepository(),
+      sessions: FakeTrainingSessionRepository(buildTestSnapshot()),
+    );
+
 PathUiModel _ui(PathCubit cubit) => (cubit.state as PathLoaded).uiModel;
 
 void main() {
@@ -43,23 +58,20 @@ void main() {
     test('loads the cached path and progress, emits Loaded', () async {
       final repo = FakePathRepository(_buildPath());
       final progressRepo = FakePathProgressRepository(counts: {100: 1});
-      final cubit =
-          PathCubit(pathRepository: repo, progressRepository: progressRepo);
+      final cubit = _cubit(repo, progressRepo);
       addTearDown(cubit.close);
 
       await cubit.initialize();
 
       final uiModel = _ui(cubit);
       expect(uiModel.path?.nodes, hasLength(2));
-      expect(uiModel.progress, PathProgress(const {100: 1}));
+      expect(uiModel.progress.doneCounts, {100: 1});
       expect(uiModel.nodeStatuses[10], PathNodeStatus.inProgress);
     });
 
     test('a new user is on node 0', () async {
-      final cubit = PathCubit(
-        pathRepository: FakePathRepository(_buildPath()),
-        progressRepository: FakePathProgressRepository(),
-      );
+      final cubit = _cubit(
+          FakePathRepository(_buildPath()), FakePathProgressRepository());
       addTearDown(cubit.close);
 
       await cubit.initialize();
@@ -71,8 +83,7 @@ void main() {
       final repo = FakePathRepository(_buildPath());
       final progressRepo =
           FakePathProgressRepository(serverCounts: {100: 1, 101: 1});
-      final cubit =
-          PathCubit(pathRepository: repo, progressRepository: progressRepo);
+      final cubit = _cubit(repo, progressRepo);
       addTearDown(cubit.close);
 
       await cubit.initialize();
@@ -88,8 +99,7 @@ void main() {
         () async {
       final repo = _ThrowingPathRepository();
       final progressRepo = FakePathProgressRepository();
-      final cubit =
-          PathCubit(pathRepository: repo, progressRepository: progressRepo);
+      final cubit = _cubit(repo, progressRepo);
       addTearDown(cubit.close);
 
       await cubit.initialize();
@@ -102,10 +112,7 @@ void main() {
   group('PathCubit.toggleItemDone', () {
     test('marks an item done, saves it and updates the node status', () async {
       final progressRepo = FakePathProgressRepository();
-      final cubit = PathCubit(
-        pathRepository: FakePathRepository(_buildPath()),
-        progressRepository: progressRepo,
-      );
+      final cubit = _cubit(FakePathRepository(_buildPath()), progressRepo);
       addTearDown(cubit.close);
       await cubit.initialize();
 
@@ -118,10 +125,7 @@ void main() {
 
     test('toggling twice marks it done then not-done again', () async {
       final progressRepo = FakePathProgressRepository();
-      final cubit = PathCubit(
-        pathRepository: FakePathRepository(_buildPath()),
-        progressRepository: progressRepo,
-      );
+      final cubit = _cubit(FakePathRepository(_buildPath()), progressRepo);
       addTearDown(cubit.close);
       await cubit.initialize();
 
@@ -134,10 +138,8 @@ void main() {
 
     test('finishing every item of node 0 moves the marker to the next stop',
         () async {
-      final cubit = PathCubit(
-        pathRepository: FakePathRepository(_buildPath()),
-        progressRepository: FakePathProgressRepository(),
-      );
+      final cubit = _cubit(
+          FakePathRepository(_buildPath()), FakePathProgressRepository());
       addTearDown(cubit.close);
       await cubit.initialize();
 
@@ -149,21 +151,60 @@ void main() {
     });
   });
 
-  test('reloadProgress picks up a count saved elsewhere (a finished session)',
-      () async {
-    final progressRepo = FakePathProgressRepository();
-    final cubit = PathCubit(
-      pathRepository: FakePathRepository(_buildPath()),
-      progressRepository: progressRepo,
-    );
-    addTearDown(cubit.close);
-    await cubit.initialize();
+  group('classes, from the performed sessions', () {
+    PerformedSession done(
+            {int? node = 11, bool completed = true, int day = 1}) =>
+        performed([10], [10],
+            session: 7,
+            node: node,
+            completed: completed,
+            at: DateTime(2026, 12, day));
 
-    await progressRepo.setDoneCount(110, 1);
-    await cubit.reloadProgress();
+    Future<PathCubit> open(FakePerformedSessionRepository log) async {
+      final cubit = _cubit(
+          FakePathRepository(_buildPath()), FakePathProgressRepository(), log);
+      addTearDown(cubit.close);
+      await cubit.initialize();
+      return cubit;
+    }
 
-    expect(_ui(cubit).progress.doneCount(110), 1);
-    expect(_ui(cubit).nodeStatuses[11], PathNodeStatus.inProgress);
+    test('reloadProgress picks up a session just finished', () async {
+      final log = FakePerformedSessionRepository();
+      final cubit = await open(log);
+      expect(_ui(cubit).nodeStatuses[11], PathNodeStatus.notStarted);
+
+      await log.save(done());
+      await cubit.reloadProgress();
+      expect(_ui(cubit).progress.classes[110]!.timesDone, 1);
+      expect(_ui(cubit).nodeStatuses[11], PathNodeStatus.inProgress);
+
+      await log.save(done(day: 2));
+      await cubit.reloadProgress();
+      expect(_ui(cubit).nodeStatuses[11], PathNodeStatus.done);
+    });
+
+    test('from Home, from another stop or left in the middle: not counted',
+        () async {
+      final cubit = await open(FakePerformedSessionRepository([
+        done(node: null),
+        done(node: 10, day: 2),
+        done(completed: false, day: 3),
+      ]));
+      expect(_ui(cubit).progress.classes[110]!.timesDone, 0);
+    });
+
+    test('those of another device arrive with the background sync', () async {
+      final log = FakePerformedSessionRepository()..onServer.add(done());
+      final cubit = await open(log);
+      await pumpEventQueue();
+      expect(_ui(cubit).progress.classes[110]!.timesDone, 1);
+    });
+
+    test('ticking a quote leaves them alone', () async {
+      final cubit = await open(FakePerformedSessionRepository([done()]));
+      await cubit.toggleItemDone(100);
+      expect(_ui(cubit).progress.classes[110]!.timesDone, 1);
+    });
   });
 }
 

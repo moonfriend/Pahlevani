@@ -29,6 +29,7 @@ SkillProgress skillProgressOf(Skill skill, SkillStep step) {
   final inThisLevel =
       level.standards.where((s) => totalReps(s) < upcoming).length;
   return SkillProgress(
+    name: skill.name,
     goal: skill.goal,
     standardsDone: step.goalReached ? total : earlierLevels + inThisLevel,
     standardsTotal: total,

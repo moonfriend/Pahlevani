@@ -42,8 +42,10 @@ Future<bool> downloadSessionIfNeeded(
 
 /// Starts [session] in [mode]: the one way into the player. An
 /// undownloaded session asks first ([downloadSessionIfNeeded]).
+/// [pathNodeId]: the stop on the Path it is done for.
 Future<void> startSession(
-    BuildContext context, TrainingSession session, PlayerMode mode) async {
+    BuildContext context, TrainingSession session, PlayerMode mode,
+    {int? pathNodeId}) async {
   final sessions = context.read<TrainingSessionCubit>();
   if (!await downloadSessionIfNeeded(context, session) || !context.mounted) {
     return;
@@ -52,7 +54,8 @@ Future<void> startSession(
     context,
     MaterialPageRoute(
       settings: AppRoutes.settings(AppRoutes.player),
-      builder: (_) => AudioPlayerPage(trainingSession: session, mode: mode),
+      builder: (_) => AudioPlayerPage(
+          trainingSession: session, mode: mode, pathNodeId: pathNodeId),
     ),
   );
   // The workout may have moved a skill or taught an exercise.

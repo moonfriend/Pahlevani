@@ -3,11 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/core/di/dependency_injection.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
+import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/data/repositories_impl/dynamic_session_repository.dart';
+import 'package:pahlevani/domain/entities/training_session/prescription.dart';
+import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
 import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
-import 'package:pahlevani/domain/repositories/session_run_repository.dart';
+import 'package:pahlevani/domain/repositories/performed_session_repository.dart';
 import 'package:pahlevani/domain/repositories/tracking/training_history_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
@@ -20,6 +23,7 @@ import 'package:pahlevani/presentation/pages/player/training_session_player_page
 import 'package:pahlevani/presentation/pages/session_flow/complete_page.dart';
 import 'package:pahlevani/presentation/pages/session_flow/confirm_reps_page.dart';
 import 'package:pahlevani/presentation/pages/session_flow/session_preview_page.dart';
+import 'package:pahlevani/presentation/widgets/player/kashi/move_list_drawer.dart';
 import 'package:pahlevani/presentation/widgets/player/learn_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -43,31 +47,67 @@ class _Downloads extends FakeDownloadRepository {
       '/cache/${videoUrl.split('/').last}';
 }
 
+/// The stored sessions, which a test may swap.
+class _Stored extends FakeTrainingSessionRepository {
+  _Stored(this._current) : super(_current());
+
+  final DomainSnapshot Function() _current;
+
+  @override
+  Future<DomainSnapshot> getTrainingSessions({bool refresh = false}) async =>
+      _current();
+}
+
+/// Warm-up and neck work, without a skill.
+DomainSnapshot _plainSession({bool counted = false}) {
+  final full = buildSkillSnapshot();
+  TrainingItem item(int position, int movementId, {bool tracked = false}) =>
+      TrainingItem(
+          id: position,
+          sessionId: 5,
+          movementId: movementId,
+          position: position,
+          prescription: const RepsPresc(2),
+          isTracked: tracked);
+  return DomainSnapshot(
+    sessionsById: full.sessionsById,
+    itemsBySessionId: {
+      5: [item(1, 203), item(2, 204, tracked: counted)]
+    },
+    movementsById: full.movementsById,
+  );
+}
+
 void main() {
-  late FakeSessionRunRepository runs;
+  late FakePerformedSessionRepository log;
   late FakeLearntMovementsRepository learnt;
   late FakeTrainingHistoryRepository history;
   late FakeVideoPlayerPlatform video;
   late DynamicSessionRepository sessions;
 
+  late DomainSnapshot snapshot;
+  late FakeAudioPlayerService audio;
+
   setUp(() async {
+    snapshot = buildSkillSnapshot();
+    audio = FakeAudioPlayerService();
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    runs = FakeSessionRunRepository();
+    log = FakePerformedSessionRepository();
     learnt = FakeLearntMovementsRepository(learntIds: {201});
     history = FakeTrainingHistoryRepository();
     video = FakeVideoPlayerPlatform();
     VideoPlayerPlatform.instance = video;
     wakelockPlusPlatformInstance = FakeWakelockPlusPlatform();
     sessions = DynamicSessionRepository(
-      stored: FakeTrainingSessionRepository(buildSkillSnapshot()),
+      stored: _Stored(() => snapshot),
       skills: FakeSkillRepository([pushUpSkill]),
-      runs: runs,
+      performed: log,
       learnt: learnt,
       enabled: true,
     );
     getIt
-      ..registerFactory<AudioPlayerService>(() => FakeAudioPlayerService())
+      ..registerFactory<AudioPlayerService>(() => audio)
       ..registerSingleton<DownloadRepository>(_Downloads())
       ..registerSingleton<TrainingSessionRepository>(sessions)
       ..registerSingleton<PlayerNotificationService>(
@@ -75,7 +115,7 @@ void main() {
       ..registerSingleton<TrainingHistoryRepository>(history)
       ..registerSingleton<AudioCatalogRepository>(FakeAudioCatalogRepository())
       ..registerSingleton<LearntMovementsRepository>(learnt)
-      ..registerSingleton<SessionRunRepository>(runs);
+      ..registerSingleton<PerformedSessionRepository>(log);
   });
   tearDown(() => getIt.reset());
 
@@ -92,6 +132,11 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
+  SessionPlayerCubit cubitOf(WidgetTester tester) => tester
+      .element(
+          find.byType(BlocConsumer<SessionPlayerCubit, SessionPlayerState>))
+      .read<SessionPlayerCubit>();
+
   Future<SessionPlayerCubit> open(WidgetTester tester,
       {PlayerMode mode = PlayerMode.learning,
       Size size = const Size(390, 844)}) async {
@@ -105,10 +150,7 @@ void main() {
       await tester.pump();
     });
     await settle(tester);
-    return tester
-        .element(
-            find.byType(BlocConsumer<SessionPlayerCubit, SessionPlayerState>))
-        .read<SessionPlayerCubit>();
+    return cubitOf(tester);
   }
 
   /// Skips through every remaining move to the end.
@@ -159,9 +201,9 @@ void main() {
     expect(cubit.state.playingIndex, 2);
   });
 
-  testWidgets('confirming the reps stores the run and shows the way to go',
+  testWidgets('confirming the reps saves the session and shows the way to go',
       (tester) async {
-    runs.runs.add(skillRun([42, 42], [42, 42]));
+    log.sessions.add(performed([42, 42], [42, 42]));
     final cubit = await open(tester);
     await finish(tester, cubit);
     expect(find.byType(ConfirmRepsPage), findsOneWidget);
@@ -175,41 +217,156 @@ void main() {
     await tester.tap(find.text('Save'));
     await settle(tester);
 
-    expect(runs.runs, hasLength(2));
-    expect([for (final s in runs.runs.last.sets) s.actualReps], [47, 47]);
+    expect(log.sessions, hasLength(2));
+    final saved = log.sessions.last;
+    expect([for (final i in saved.items) (i.movementId, i.asked, i.done)],
+        [(203, 2, 0), (201, 47, 47), (204, 2, 0), (201, 47, 47)]);
+    expect(saved.isCompleted, isTrue);
+    expect(saved.pathNodeId, isNull);
     expect(find.byType(CompletePage), findsOneWidget);
     expect(find.text('full push-up'), findsOneWidget);
     expect(find.text('1 more session to the next standard'), findsOneWidget);
     expect(await history.getAllCompletions(), hasLength(1));
   });
 
-  testWidgets('skipping the confirmation stores no run, only the day',
+  testWidgets('leaving the confirmation keeps what the player counted',
       (tester) async {
     await finish(tester, await open(tester));
-    await tester.tap(find.text('Skip logging'));
+    await tester.binding.handlePopRoute();
     await settle(tester);
-    expect(runs.runs, isEmpty);
+    expect(log.sessions.single.isCompleted, isTrue);
+    expect([for (final i in log.sessions.single.items) i.done], [0, 0, 0, 0]);
     expect(find.byType(CompletePage), findsOneWidget);
     expect(await history.getAllCompletions(), hasLength(1));
   });
 
-  testWidgets('a big failure at a level start asks before going back',
+  testWidgets('a session of plain moves is saved without asking',
       (tester) async {
-    runs.runs.add(skillRun([50, 50, 50], [50, 50, 50]));
-    await finish(tester, await open(tester));
-    await tester.tap(find.text('Save')); // 0 of 10 and 0 of 10
+    snapshot = _plainSession();
+    await finish(tester, await open(tester, mode: PlayerMode.athlete));
+    expect(find.byType(ConfirmRepsPage), findsNothing);
+    expect(find.byType(CompletePage), findsOneWidget);
+    expect(log.sessions.single.items, hasLength(2));
+  });
+
+  testWidgets('a counted move outside a skill is confirmed too',
+      (tester) async {
+    snapshot = _plainSession(counted: true);
+    await finish(tester, await open(tester, mode: PlayerMode.athlete));
+    expect(find.byType(ConfirmRepsPage), findsOneWidget);
+    expect(find.text('Neck work'), findsOneWidget);
+    await add(tester, 0, 3);
+    await tester.tap(find.text('Save'));
     await settle(tester);
-    expect(find.text('Go back to the previous level?'), findsOneWidget);
-    await tester.tap(find.text('Previous level'));
-    await settle(tester);
-    expect(runs.runs.last.skills.single.wentBackALevel, isTrue);
-    expect((await sessions.getTrainingSessions()).skillSteps[7]!.targets,
-        [50, 50, 50]);
+    expect(log.sessions.single.items.last.done, 3);
+    expect(log.sessions.single.items.last.skillLevelId, isNull);
+  });
+
+  group('leaving in the middle', () {
+    /// Opens the player over a first screen and does 5 reps of set 1.
+    Future<SessionPlayerCubit> openAndDoSome(WidgetTester tester) async {
+      useSize(tester, const Size(390, 844));
+      await tester.pumpWidget(MaterialApp(
+        theme: PahlevaniTheme.dark(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                    builder: (_) => AudioPlayerPage(
+                        trainingSession: pushUpSession,
+                        mode: PlayerMode.learning,
+                        pathNodeId: 10))),
+            child: const Text('Open'),
+          ),
+        ),
+      ));
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+      await tester.tap(find.text('Open'));
+      await settle(tester);
+      final cubit = cubitOf(tester);
+      cubit.next();
+      await settle(tester);
+      audio.emitDuration(const Duration(seconds: 1));
+      await settle(tester);
+      await cubit.seekTo(const Duration(milliseconds: 5500));
+      await settle(tester);
+      return cubit;
+    }
+
+    Future<void> back(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+    }
+
+    testWidgets('Save: partly done, with the confirmed reps', (tester) async {
+      final cubit = await openAndDoSome(tester);
+      await back(tester);
+      expect(find.text('Save what you did?'), findsOneWidget);
+      expect(cubit.state.isPlaying, isFalse);
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(find.byType(ConfirmRepsPage), findsOneWidget);
+      await add(tester, 0, 1);
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+
+      final saved = log.sessions.single;
+      expect(saved.isCompleted, isFalse);
+      expect(saved.pathNodeId, 10);
+      expect([for (final i in saved.items) i.done], [0, 6, 0, 0]);
+      expect(find.text('Open'), findsOneWidget);
+      expect(await history.getAllCompletions(), isEmpty);
+      expect((await sessions.getTrainingSessions()).skillSteps[7]!.targets,
+          [30, 30]);
+    });
+
+    testWidgets("Don't save: nothing is kept", (tester) async {
+      await openAndDoSome(tester);
+      await back(tester);
+      await tester.tap(find.text("Don't save"));
+      await settle(tester);
+      expect(log.sessions, isEmpty);
+      expect(find.text('Open'), findsOneWidget);
+    });
+
+    testWidgets('Back on the question goes on training', (tester) async {
+      final cubit = await openAndDoSome(tester);
+      await back(tester);
+      await back(tester);
+      expect(find.text('Save what you did?'), findsNothing);
+      expect(find.byType(AudioPlayerPage), findsOneWidget);
+      expect(cubit.state.isPlaying, isTrue);
+      expect(log.sessions, isEmpty);
+    });
+
+    testWidgets('the open move list closes first', (tester) async {
+      await openAndDoSome(tester);
+      await tester.tap(find.byTooltip('All moves'));
+      await settle(tester);
+      expect(find.byType(MoveListDrawer), findsOneWidget);
+      await back(tester);
+      expect(find.byType(MoveListDrawer), findsNothing);
+      expect(find.text('Save what you did?'), findsNothing);
+      expect(find.byType(AudioPlayerPage), findsOneWidget);
+    });
+
+    testWidgets('nothing done yet: leaves without asking', (tester) async {
+      final cubit = await openAndDoSome(tester);
+      cubit.replay();
+      await settle(tester);
+      await back(tester);
+      expect(find.text('Save what you did?'), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    });
   });
 
   testWidgets('a failed save says so and still ends the session',
       (tester) async {
-    runs.failSave = true;
+    log.failSave = true;
     await finish(tester, await open(tester));
     await tester.tap(find.text('Save'));
     await settle(tester);
@@ -275,7 +432,7 @@ void main() {
 
     // After the workout the preview shows the next session.
     learnt.learntIds.add(201);
-    runs.runs.add(skillRun([30, 30], [30, 30]));
+    log.sessions.add(performed([30, 30], [30, 30]));
     await cubit.reload();
     await settle(tester);
     expect(find.text('Learn: Wall push-up'), findsNothing);

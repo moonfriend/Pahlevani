@@ -1,103 +1,82 @@
+import 'package:pahlevani/domain/entities/performed_session/performed_session.dart';
 import 'package:pahlevani/domain/entities/skill/skill.dart';
-import 'package:pahlevani/domain/entities/skill/session_run.dart';
 import 'package:pahlevani/domain/usecases/skill/next_targets.dart';
 
-/// Below this share of the total, the first session of a level offers the
-/// way back to the previous one.
-const previousLevelBelowPercent = 70;
-
 /// The next session on [skill] (which has at least one level), worked out
-/// from the latest counted run. Nothing about the position is stored, so it
-/// can't disagree with what was actually done.
-SkillStep skillStep(Skill skill, Iterable<SessionRun> runs) {
-  final start =
-      SkillStep(levelIndex: 0, targets: skill.levels.first.standards.first);
-  final run = _latestCountedRun(skill.id, runs);
-  if (run == null) return start;
-  final at = run.skill(skill.id)!;
-  final levelIndex = skill.levels.indexWhere((l) => l.id == at.levelId);
-  final targets = [for (final s in run.setsOf(skill.id)) s.targetReps];
-  if (levelIndex < 0 || totalReps(targets) == 0) return start;
+/// from what was done. Nothing about the position is stored, so it can't
+/// disagree with that.
+///
+/// The latest completed session decides. One exception: a skill whose last
+/// standard was done in full once is finished, stays finished, and keeps
+/// asking for that standard.
+SkillStep skillStep(Skill skill, Iterable<PerformedSession> sessions) {
+  final levelIds = {for (final level in skill.levels) level.id};
+  final results = [
+    for (final session in sessions)
+      if (session.isCompleted)
+        if (_SkillResult.of(session, levelIds) case final result?) result
+  ]..sort((a, b) => a.startedAt.compareTo(b.startedAt));
 
+  final last = skill.levels.last;
+  if (results.any((r) =>
+      r.levelId == last.id &&
+      r.isFull &&
+      harderTargets(last, r.targets) == null)) {
+    return SkillStep(
+        levelIndex: skill.levels.length - 1,
+        targets: last.standards.last,
+        goalReached: true);
+  }
+
+  if (results.isEmpty) return _startOf(skill, 0);
+  final latest = results.last;
+  final levelIndex = skill.levels.indexWhere((l) => l.id == latest.levelId);
   final level = skill.levels[levelIndex];
-  final actual = [for (final s in run.setsOf(skill.id)) s.actualReps];
-  final same = SkillStep(levelIndex: levelIndex, targets: targets);
-
-  switch (_outcome(level, targets, actual)) {
-    case _Outcome.repeat:
-      return same;
-    case _Outcome.up:
-      final harder = harderTargets(level, targets);
-      if (harder != null) {
-        return SkillStep(levelIndex: levelIndex, targets: harder);
-      }
-      if (levelIndex + 1 < skill.levels.length) {
-        return SkillStep(
-            levelIndex: levelIndex + 1,
-            targets: skill.levels[levelIndex + 1].standards.first);
-      }
-      return SkillStep(
-          levelIndex: levelIndex, targets: targets, goalReached: true);
-    case _Outcome.down:
-      if (levelIndex > 0 && _isLevelStart(level, targets)) {
-        return at.wentBackALevel
-            ? SkillStep(
-                levelIndex: levelIndex - 1,
-                targets: skill.levels[levelIndex - 1].standards.last)
-            : same;
-      }
-      return SkillStep(
-          levelIndex: levelIndex, targets: easierTargets(level, targets));
+  if (latest.isFull) {
+    final harder = harderTargets(level, latest.targets);
+    return harder == null
+        ? _startOf(skill, levelIndex + 1)
+        : SkillStep(levelIndex: levelIndex, targets: harder);
   }
+  // A later level's first session is never made easier: it comes again.
+  final isLevelStart = levelIndex > 0 &&
+      totalReps(latest.targets) <= totalReps(level.standards.first);
+  return SkillStep(
+      levelIndex: levelIndex,
+      targets: latest.isFailed(level) && !isLevelStart
+          ? easierTargets(level, latest.targets)
+          : latest.targets);
 }
 
-/// Whether to ask the person if they want to return to the previous level:
-/// only after a big failure in a level's first session.
-bool offersPreviousLevel(
-    Skill skill, int levelIndex, List<int> targets, List<int> actual) {
-  if (levelIndex <= 0) return false;
-  return _isLevelStart(skill.levels[levelIndex], targets) &&
-      totalReps(actual) * 100 < totalReps(targets) * previousLevelBelowPercent;
-}
+SkillStep _startOf(Skill skill, int levelIndex) => SkillStep(
+    levelIndex: levelIndex, targets: skill.levels[levelIndex].standards.first);
 
-/// Whether a run finished at [when] would be the day's first on this skill
-/// — only that one moves the skill.
-bool isFirstRunOfDay(int skillId, Iterable<SessionRun> runs, DateTime when) =>
-    !runs.any((r) =>
-        r.skill(skillId) != null &&
-        _day(r.completedAt) == _day(when) &&
-        r.completedAt.isBefore(when));
+/// One session's sets of one skill.
+class _SkillResult {
+  const _SkillResult(this.startedAt, this.levelId, this.targets, this.actual);
 
-enum _Outcome { up, repeat, down }
-
-_Outcome _outcome(SkillLevel level, List<int> targets, List<int> actual) {
-  var allFull = true;
-  var aSetFailed = false;
-  for (final (i, target) in targets.indexed) {
-    if (actual[i] < target) allFull = false;
-    if (actual[i] * 100 < target * level.regressBelowSetPercent) {
-      aSetFailed = true;
-    }
+  /// Null when [session] had no sets of the skill with these [levelIds].
+  static _SkillResult? of(PerformedSession session, Set<int> levelIds) {
+    final sets = [
+      for (final item in session.items)
+        if (levelIds.contains(item.skillLevelId)) item
+    ];
+    final targets = [for (final s in sets) s.asked];
+    if (totalReps(targets) == 0) return null;
+    return _SkillResult(session.startedAt, sets.first.skillLevelId!, targets,
+        [for (final s in sets) s.done]);
   }
-  if (allFull) return _Outcome.up;
-  final totalFailed =
-      totalReps(actual) * 100 < totalReps(targets) * level.regressBelowPercent;
-  return totalFailed || aSetFailed ? _Outcome.down : _Outcome.repeat;
-}
 
-bool _isLevelStart(SkillLevel level, List<int> targets) =>
-    totalReps(targets) <= totalReps(level.standards.first);
+  final DateTime startedAt;
+  final int levelId;
+  final List<int> targets;
+  final List<int> actual;
 
-SessionRun? _latestCountedRun(int skillId, Iterable<SessionRun> runs) {
-  final own = runs.where((r) => r.skill(skillId) != null).toList()
-    ..sort((a, b) => a.completedAt.compareTo(b.completedAt));
-  if (own.isEmpty) return null;
-  final lastDay = _day(own.last.completedAt);
-  return own.firstWhere((r) => _day(r.completedAt) == lastDay);
-}
+  bool get isFull => targets.indexed.every((t) => actual[t.$1] >= t.$2);
 
-/// The person's own calendar day, not UTC's.
-(int, int, int) _day(DateTime time) {
-  final local = time.toLocal();
-  return (local.year, local.month, local.day);
+  bool isFailed(SkillLevel level) =>
+      totalReps(actual) * 100 <
+          totalReps(targets) * level.regressBelowPercent ||
+      targets.indexed
+          .any((t) => actual[t.$1] * 100 < t.$2 * level.regressBelowSetPercent);
 }

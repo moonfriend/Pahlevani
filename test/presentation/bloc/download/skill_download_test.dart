@@ -16,7 +16,7 @@ void main() {
       sessionRepository: DynamicSessionRepository(
         stored: FakeTrainingSessionRepository(buildSkillSnapshot()),
         skills: FakeSkillRepository([pushUpSkill]),
-        runs: FakeSessionRunRepository(),
+        performed: FakePerformedSessionRepository(),
         learnt: FakeLearntMovementsRepository(learntIds: {...learnt}),
         enabled: true,
       ),

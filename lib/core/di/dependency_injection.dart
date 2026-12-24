@@ -55,7 +55,6 @@ import '../../domain/repositories/download_repository.dart';
 import '../../domain/repositories/learnt_movements_repository.dart';
 import '../../domain/repositories/path/path_progress_repository.dart';
 import '../../domain/repositories/path_repository.dart';
-import '../../domain/usecases/path/record_session_on_path.dart';
 import '../../domain/repositories/activation_repository.dart';
 import '../../domain/repositories/announcement_repository.dart';
 import '../../domain/repositories/onboarding_repository.dart';
@@ -65,9 +64,9 @@ import '../../domain/repositories/training_session_repository.dart';
 import '../../data/datasources/skill/skill_remote_datasource.dart';
 import '../../data/repositories_impl/dynamic_session_repository.dart';
 import '../../data/repositories_impl/skill_repository_impl.dart';
-import '../../data/repositories_impl/session_run_repository_impl.dart';
+import '../../data/repositories_impl/performed_session_repository_impl.dart';
 import '../../domain/repositories/skill_repository.dart';
-import '../../domain/repositories/session_run_repository.dart';
+import '../../domain/repositories/performed_session_repository.dart';
 import '../../domain/repositories/version_gate_repository.dart';
 import '../../domain/services/audio_player_service.dart';
 import '../../domain/services/connectivity_service.dart';
@@ -112,13 +111,13 @@ class DependencyInjection {
     getIt.registerLazySingleton<TrainingSessionLocalDatabase>(
         () => TrainingSessionLocalDatabase());
 
-    // Skills and finished workouts (migrations 0055/0056).
+    // Skills and performed sessions (migration 0060).
     getIt.registerLazySingleton<SkillRemoteDataSource>(
         () => SkillRemoteDataSourceImpl());
     getIt.registerLazySingleton<SkillRepository>(
         () => SkillRepositoryImpl(remote: getIt<SkillRemoteDataSource>()));
-    getIt.registerLazySingleton<SessionRunRepository>(
-      () => SessionRunRepositoryImpl(
+    getIt.registerLazySingleton<PerformedSessionRepository>(
+      () => PerformedSessionRepositoryImpl(
         remote: getIt<SkillRemoteDataSource>(),
         auth: getIt<AuthRepository>(),
       ),
@@ -133,7 +132,7 @@ class DependencyInjection {
           authRepository: getIt<AuthRepository>(),
         ),
         skills: getIt<SkillRepository>(),
-        runs: getIt<SessionRunRepository>(),
+        performed: getIt<PerformedSessionRepository>(),
         learnt: getIt<LearntMovementsRepository>(),
       ),
     );
@@ -167,16 +166,12 @@ class DependencyInjection {
         currentUserId: () => getIt<AuthRepository>().currentUser?.id,
       ),
     );
-    getIt.registerLazySingleton<RecordSessionOnPath>(
-      () => RecordSessionOnPath(
-        pathRepository: getIt<PathRepository>(),
-        progressRepository: getIt<PathProgressRepository>(),
-      ),
-    );
     getIt.registerLazySingleton<PathCubit>(
       () => PathCubit(
         pathRepository: getIt<PathRepository>(),
         progressRepository: getIt<PathProgressRepository>(),
+        performedSessions: getIt<PerformedSessionRepository>(),
+        sessions: getIt<TrainingSessionRepository>(),
       ),
     );
 

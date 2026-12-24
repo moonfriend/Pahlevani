@@ -87,6 +87,7 @@ Visit length, screens per visit and events per visit come from the `usage_visits
 | `profile.entry_tapped` | `entry` language_fa/sign_out/delete_account/trainer_tools | Profile |
 | `profile.tracking_toggled` | `on` | Profile switch (turning off is the last event sent) |
 | `settings.theme_changed` | `mode` | SettingsCubit |
+| `path.node_opened` | `node_id` · `kind` godar/milestone | Path |
 | `morshed.chosen` | `morshed_id` · `from` profile/preview/other | chooseMorshed |
 
 ## C — session preview, downloads, session outcome (RQ5)

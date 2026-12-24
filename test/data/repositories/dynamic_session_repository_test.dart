@@ -16,12 +16,12 @@ import '../../fakes/skill_seed.dart';
 import '../../fakes/test_seed_data.dart';
 
 void main() {
-  late FakeSessionRunRepository runs;
+  late FakePerformedSessionRepository log;
   late FakeSkillRepository skills;
   late FakeLearntMovementsRepository learnt;
 
   setUp(() {
-    runs = FakeSessionRunRepository();
+    log = FakePerformedSessionRepository();
     skills = FakeSkillRepository([pushUpSkill]);
     learnt = FakeLearntMovementsRepository();
   });
@@ -31,7 +31,7 @@ void main() {
       DynamicSessionRepository(
         stored: FakeTrainingSessionRepository(stored ?? buildSkillSnapshot()),
         skills: skills,
-        runs: runs,
+        performed: log,
         learnt: learnt,
         enabled: enabled,
       );
@@ -49,20 +49,20 @@ void main() {
 
   test('once learnt, Learn is gone and the sets grow', () async {
     learnt.learntIds.add(201);
-    runs.runs.add(skillRun([30, 30], [30, 30]));
+    log.sessions.add(performed([30, 30], [30, 30]));
     expect(await today(), [(203, 2), (201, 34), (204, 2), (201, 33)]);
   });
 
   test('the third set appears evenly spread; other moves stay', () async {
     learnt.learntIds.add(201);
-    runs.runs.add(skillRun([50, 50], [50, 50]));
+    log.sessions.add(performed([50, 50], [50, 50]));
     expect(
         await today(), [(203, 2), (201, 38), (204, 2), (201, 37), (201, 37)]);
   });
 
   test('a new level changes the movement; Learn does not come back', () async {
     learnt.learntIds.add(201);
-    runs.runs.add(skillRun([50, 50, 50], [50, 50, 50]));
+    log.sessions.add(performed([50, 50, 50], [50, 50, 50]));
     expect(await today(), [(203, 2), (202, 10), (204, 2), (202, 10)]);
   });
 
@@ -86,10 +86,10 @@ void main() {
     expect(result.itemsBySessionId, stored.itemsBySessionId);
   });
 
-  test('a sync also fetches skills and runs', () async {
+  test('a sync also fetches skills and performed sessions', () async {
     await repository().syncFromRemote();
     await repository().getTrainingSessions(refresh: true);
-    expect((skills.syncs, runs.syncs), (2, 2));
+    expect((skills.syncs, log.syncs), (2, 2));
   });
 
   test('switched off: hides only sessions that need it, syncs nothing',
@@ -109,7 +109,7 @@ void main() {
     final result = await off.syncFromRemote();
     expect(result.sessionsById.keys, [1, 2]);
     expect(result.itemsBySessionId.keys, [1, 2]);
-    expect((skills.syncs, runs.syncs), (0, 0));
+    expect((skills.syncs, log.syncs), (0, 0));
   });
 
   group('item fields survive', () {
@@ -156,6 +156,7 @@ void main() {
       expect(
           await progress(),
           const SkillProgress(
+              name: 'First push-up',
               goal: 'full push-up',
               standardsDone: 0,
               standardsTotal: 5,
@@ -164,18 +165,18 @@ void main() {
     });
 
     test('two more sessions to 50-50', () async {
-      runs.runs.add(skillRun([42, 42], [42, 42]));
+      log.sessions.add(performed([42, 42], [42, 42]));
       final p = await progress();
       expect((p.standardsDone, p.sessionsToNextStandard), (1, 2));
     });
 
     test('a new level keeps the earlier standards', () async {
-      runs.runs.add(skillRun([50, 50, 50], [50, 50, 50]));
+      log.sessions.add(performed([50, 50, 50], [50, 50, 50]));
       expect((await progress()).standardsDone, 3);
     });
 
     test('goal reached: all of them', () async {
-      runs.runs.add(skillRun([20, 20], [20, 20], level: 72));
+      log.sessions.add(performed([20, 20], [20, 20], level: 72));
       final p = await progress();
       expect((p.standardsDone, p.goalReached), (5, true));
     });

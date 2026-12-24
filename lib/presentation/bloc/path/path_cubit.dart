@@ -7,6 +7,9 @@ import 'package:pahlevani/domain/entities/path/path_detail.dart';
 import 'package:pahlevani/domain/entities/path/path_progress.dart';
 import 'package:pahlevani/domain/repositories/path/path_progress_repository.dart';
 import 'package:pahlevani/domain/repositories/path_repository.dart';
+import 'package:pahlevani/domain/repositories/performed_session_repository.dart';
+import 'package:pahlevani/domain/repositories/training_session_repository.dart';
+import 'package:pahlevani/domain/usecases/path/class_progress_on_path.dart';
 import 'package:pahlevani/domain/usecases/path/path_node_status.dart';
 import 'package:pahlevani/domain/usecases/path/path_position.dart';
 import 'package:pahlevani/presentation/bloc/path/path_ui_model.dart';
@@ -15,11 +18,14 @@ export 'package:pahlevani/presentation/bloc/path/path_ui_model.dart';
 
 part 'path_state.dart';
 
-/// The path and the user's progress on it. Progress lives on the server;
-/// this shows the device's copy first, then the server's.
+/// The path and the user's progress on it: the ticks on videos and quotes,
+/// and the classes, worked out from the performed sessions. Shows the
+/// device's copy first, then the server's.
 class PathCubit extends Cubit<PathState> {
   final PathRepository _pathRepository;
   final PathProgressRepository _progressRepository;
+  final PerformedSessionRepository _performed;
+  final TrainingSessionRepository _sessions;
 
   PathDetail? _currentPath;
   PathProgress _progress = PathProgress.empty;
@@ -27,8 +33,12 @@ class PathCubit extends Cubit<PathState> {
   PathCubit({
     required PathRepository pathRepository,
     required PathProgressRepository progressRepository,
+    required PerformedSessionRepository performedSessions,
+    required TrainingSessionRepository sessions,
   })  : _pathRepository = pathRepository,
         _progressRepository = progressRepository,
+        _performed = performedSessions,
+        _sessions = sessions,
         super(PathInitial());
 
   /// Loads the cached path and this device's progress (fast, Hive-first),
@@ -36,8 +46,8 @@ class PathCubit extends Cubit<PathState> {
   Future<void> initialize() async {
     emit(PathLoading(uiModel: _buildPathUiModel()));
     try {
-      _progress = await _progressRepository.getProgress();
       _currentPath = await _pathRepository.getPath();
+      _progress = await _withClasses(await _progressRepository.getProgress());
       emit(PathLoaded(uiModel: _buildPathUiModel()));
     } catch (e) {
       emit(PathError(
@@ -53,7 +63,9 @@ class PathCubit extends Cubit<PathState> {
       AppLogger.w('Path content sync failed; showing the cached path: $e');
     }
     try {
-      _progress = await _progressRepository.syncFromRemote();
+      await _performed.sync();
+      _progress =
+          await _withClasses(await _progressRepository.syncFromRemote());
     } catch (e) {
       AppLogger.w('Path progress sync failed; showing this device\'s: $e');
     }
@@ -72,10 +84,17 @@ class PathCubit extends Cubit<PathState> {
 
   /// Re-reads progress saved outside this cubit, e.g. a finished session.
   Future<void> reloadProgress() async {
-    _progress = await _progressRepository.getProgress();
+    _progress = await _withClasses(await _progressRepository.getProgress());
     if (!isClosed && _currentPath != null) {
       emit(PathLoaded(uiModel: _buildPathUiModel()));
     }
+  }
+
+  Future<PathProgress> _withClasses(PathProgress ticks) async {
+    final path = _currentPath;
+    if (path == null) return ticks;
+    return ticks.withClasses(classProgressOnPath(path,
+        await _performed.getSessions(), await _sessions.getTrainingSessions()));
   }
 
   PathUiModel _buildPathUiModel() {

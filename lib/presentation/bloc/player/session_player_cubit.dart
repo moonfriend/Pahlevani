@@ -8,7 +8,7 @@ import 'package:pahlevani/domain/entities/audio/training_item_with_audio.dart';
 import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
-import 'package:pahlevani/domain/entities/skill/skill_set.dart';
+import 'package:pahlevani/domain/entities/performed_session/played_item.dart';
 import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
@@ -62,9 +62,9 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   final Map<int, String> _learningVideos = {};
   bool _leavingLearnItem = false;
 
-  /// Reps reached in each skill set, by move index — the furthest attempt,
-  /// also of a set that was cut short.
-  final Map<int, int> _reachedReps = {};
+  /// How far each item got, by move index and in the item's own unit — the
+  /// furthest attempt, also of a move that was cut short.
+  final Map<int, int> _reached = {};
 
   /// Skill id → level id of this run.
   Map<int, int> _skillLevels = const {};
@@ -172,7 +172,8 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   bool isCounted(int index) =>
       index >= 0 &&
       index < _itemDetails.length &&
-      _itemDetails[index].item.isTracked;
+      _itemDetails[index].item.isTracked &&
+      !_itemDetails[index].item.isLearn;
 
   /// Whether finishing the move at [index] opens the Rep log (a counted
   /// move, with rep logging switched on).
@@ -180,23 +181,46 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   bool logsReps(int index) =>
       _repLogging && isCounted(index) && !_itemDetails[index].item.isSkillSet;
 
-  /// The skill sets of this run, for confirming their reps at the end.
-  /// Empty in Zoorkhaneh mode: its moves loop, so nothing is counted.
-  List<SkillSet> get skillSets => _mode == PlayerMode.zoorkhaneh
+  /// When this run of the session began; null before that.
+  DateTime? get startedAt => _runStartedAt;
+
+  /// Every item of this run with how far it got, also in the middle of the
+  /// session. Empty in Zoorkhaneh mode: its moves loop, so nothing is asked.
+  List<PlayedItem> get playedItems => _mode == PlayerMode.zoorkhaneh
       ? const []
       : [
           for (final (i, detail) in _itemDetails.indexed)
-            if (_skillLevels.containsKey(detail.item.skillId))
-              SkillSet(
-                index: i,
-                movementId: detail.movement.id,
-                movementName: detail.movement.name,
-                skillId: detail.item.skillId!,
-                levelId: _skillLevels[detail.item.skillId]!,
-                target: state.tracks[i].effectiveRepetitions,
-                reached: _reachedReps[i] ?? 0,
-              ),
+            PlayedItem(
+              index: i,
+              movementId: detail.movement.id,
+              movementName: detail.movement.name,
+              skillLevelId: _skillLevels[detail.item.skillId],
+              asked: _askedOf(i),
+              done: _doneOf(i),
+              needsConfirming: isCounted(i) && !logsReps(i),
+            ),
         ];
+
+  /// Whether leaving now would lose something: the session is under way and
+  /// something in it was done.
+  bool get hasUnsavedWork =>
+      (state is PlayerReady ||
+          state is PlayerLearning ||
+          state is PlayerLoggingReps) &&
+      playedItems.any((item) => item.done > 0);
+
+  int _askedOf(int index) => _itemDetails[index].item.isLearn
+      ? 1
+      : state.tracks[index].effectiveRepetitions;
+
+  int _doneOf(int index) {
+    final playing = state is PlayerReady && state.playingIndex == index;
+    return _loggedReps[index] ??
+        max(_reached[index] ?? 0, playing ? _completedReps : 0);
+  }
+
+  /// The timeline names the rep being done, so one fewer is complete.
+  int get _completedReps => max(0, _timeline.current.rep - 1);
 
   bool _startsOnItsOwn(int index) {
     final movement = movementAt(index);
@@ -212,7 +236,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
     _listenToLockScreen();
     emit(const PlayerLoading());
     _loggedReps.clear();
-    _reachedReps.clear();
+    _reached.clear();
     await _timeline.stop();
 
     try {
@@ -503,7 +527,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
       _runStartedAt = _now();
     }
     _loggedReps.clear();
-    _reachedReps.clear();
+    _reached.clear();
     unawaited(_goToOwnStart(0, leaving: MoveEndReason.replay));
   }
 
@@ -705,22 +729,22 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   void _endMove(MoveEndReason how) {
     final index = _moves.openIndex;
     final isVideo = _learningVideos.containsKey(index);
-    if (index != null && !isVideo) _noteReachedReps(index, how);
+    // A replay starts from nothing, so the move it cuts short isn't kept.
+    if (index != null && how != MoveEndReason.replay) _noteReached(index, how);
     // A Learn video has no place on the audio's timeline.
     final ended =
         _moves.end(how, isVideo ? MoveProgress.none : _timeline.current);
     if (ended != null) _usage.track(ended);
   }
 
-  void _noteReachedReps(int index, MoveEndReason how) {
-    if (index >= _itemDetails.length || !_itemDetails[index].item.isSkillSet) {
-      return;
-    }
-    // The timeline names the rep being done, so one fewer is complete.
+  void _noteReached(int index, MoveEndReason how) {
+    if (index >= _itemDetails.length) return;
     final reached = how == MoveEndReason.playedToEnd
-        ? state.tracks[index].effectiveRepetitions
-        : _timeline.current.rep - 1;
-    _reachedReps[index] = max(reached, _reachedReps[index] ?? 0);
+        ? _askedOf(index)
+        : _itemDetails[index].item.isLearn
+            ? 0
+            : _completedReps;
+    _reached[index] = max(reached, _reached[index] ?? 0);
   }
 
   void _runCompleted() {

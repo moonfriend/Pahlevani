@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../domain/entities/usage/usage_event.dart';
+import '../../usage/usage_scope.dart';
 import '../../../core/theme/kashi/kashi_colors.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
 import '../../../domain/entities/path/path_node.dart';
@@ -28,6 +32,7 @@ class _PathPageState extends State<PathPage> {
   }
 
   void _openNode(BuildContext context, PathNode node) {
+    context.usage.track(PathNodeOpened(nodeId: node.id, kind: node.kind.name));
     // The checklist is a new route, outside this tab's providers: hand it
     // the same cubit, so ticks there show here at once.
     final cubit = context.read<PathCubit>();
@@ -119,17 +124,25 @@ class _PathPageState extends State<PathPage> {
     );
   }
 
-  /// Share of a stop's work done: each item weighs as many times as it has
-  /// to be done (a session asked 3 times counts 3).
+  /// Share of a stop's work done: a tick weighs 1, a class as many times as
+  /// it is asked plus the standards of its skills — so the ring can't be full
+  /// while a skill still keeps the stop open.
   static double _shareDone(PathNode node, PathUiModel uiModel) {
     var required = 0;
     var done = 0;
     for (final item in node.items) {
-      required += item.requiredCount;
-      done += uiModel.progress
-          .doneCount(item.id)
-          .clamp(0, item.requiredCount)
-          .toInt();
+      final progress = uiModel.progress.classes[item.id];
+      if (progress == null) {
+        required++;
+        if (uiModel.progress.isItemDone(item)) done++;
+        continue;
+      }
+      required += progress.timesAsked;
+      done += math.min(progress.timesDone, progress.timesAsked);
+      for (final skill in progress.skills) {
+        required += skill.standardsTotal;
+        done += skill.standardsDone;
+      }
     }
     return required == 0 ? 0 : done / required;
   }

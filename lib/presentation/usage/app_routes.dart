@@ -32,7 +32,7 @@ abstract final class AppRoutes {
 
   // ── Dialogs and sheets ──
   static const zoorkhanehConfirm = 'zoorkhaneh_confirm';
-  static const previousLevelQuestion = 'previous_level_question';
+  static const leaveSessionQuestion = 'leave_session_question';
   static const downloadDialog = 'download_dialog';
   static const errorDialog = 'error_dialog';
   static const morshedSyncWarning = 'morshed_sync_warning';

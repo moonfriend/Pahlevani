@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pahlevani/domain/entities/path/class_progress.dart';
 import 'package:pahlevani/domain/entities/path/path_detail.dart';
 import 'package:pahlevani/domain/entities/path/path_item.dart';
 import 'package:pahlevani/domain/entities/path/path_node.dart';
@@ -13,6 +14,9 @@ PathNode _node(int id, int position, List<PathItem> items) => PathNode(
       title: 'Node $id',
       items: items,
     );
+
+ClassProgress _done(int times) =>
+    ClassProgress(timesDone: times, timesAsked: 2);
 
 PathDetail _path(List<PathNode> nodes) =>
     PathDetail(id: 1, name: 'Main Path', nodes: nodes);
@@ -36,7 +40,9 @@ void main() {
     });
 
     test('a half-done stop stays current', () {
-      expect(deriveCurrentNode(path, PathProgress(const {100: 1, 110: 1}))?.id,
+      expect(
+          deriveCurrentNode(
+              path, PathProgress(const {100: 1}, classes: {110: _done(1)}))?.id,
           11);
     });
 
@@ -54,48 +60,8 @@ void main() {
 
     test('null once the whole path is done', () {
       expect(
-        deriveCurrentNode(path, PathProgress(const {100: 1, 110: 2, 120: 1})),
-        isNull,
-      );
-    });
-  });
-
-  group('pickSessionItemToCredit', () {
-    final path = _path([
-      _node(10, 0, const [
-        SessionPathItem(id: 100, trainingSessionId: 7, repeatCount: 1),
-      ]),
-      _node(11, 1, const [
-        SessionPathItem(id: 110, trainingSessionId: 8, repeatCount: 1),
-        SessionPathItem(id: 111, trainingSessionId: 7, repeatCount: 2),
-      ]),
-    ]);
-
-    test('credits the first unfinished item for that session, in path order',
-        () {
-      expect(pickSessionItemToCredit(path, PathProgress.empty, 7)?.id, 100);
-    });
-
-    test('skips items already done enough times', () {
-      expect(pickSessionItemToCredit(path, PathProgress(const {100: 1}), 7)?.id,
-          111);
-    });
-
-    test('keeps crediting an item until its repeat count is reached', () {
-      expect(
-        pickSessionItemToCredit(path, PathProgress(const {100: 1, 111: 1}), 7)
-            ?.id,
-        111,
-      );
-    });
-
-    test('null when the session is not on the path', () {
-      expect(pickSessionItemToCredit(path, PathProgress.empty, 99), isNull);
-    });
-
-    test('null when every item for that session is done', () {
-      expect(
-        pickSessionItemToCredit(path, PathProgress(const {100: 1, 111: 2}), 7),
+        deriveCurrentNode(path,
+            PathProgress(const {100: 1, 120: 1}, classes: {110: _done(2)})),
         isNull,
       );
     });

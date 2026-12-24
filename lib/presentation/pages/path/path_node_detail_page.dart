@@ -1,18 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pahlevani/presentation/layout/kashi_readable_width.dart';
 import 'package:pahlevani/core/theme/pahlevani_colors.dart';
 import 'package:pahlevani/core/theme/pahlevani_theme.dart';
+import 'package:pahlevani/domain/entities/path/class_progress.dart';
 import 'package:pahlevani/domain/entities/path/path_item.dart';
+import 'package:pahlevani/domain/entities/skill/skill_progress.dart';
 import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_session_cubit.dart';
 import 'package:pahlevani/presentation/pages/path/path_video_page.dart';
 import 'package:pahlevani/presentation/pages/session_flow/session_preview_page.dart';
 
 /// One node's ordered checklist — a session (done N times), a video, or a
-/// quote. Sessions count themselves when played to the end; videos and
-/// quotes have a tick box.
+/// quote. A session started here counts for this node when played to the end;
+/// videos and quotes have a tick box.
 class PathNodeDetailPage extends StatelessWidget {
   const PathNodeDetailPage({super.key, required this.nodeId});
 
@@ -24,7 +28,7 @@ class PathNodeDetailPage extends StatelessWidget {
         .getSessionDetail(trainingSessionId)
         ?.session;
     if (session == null || !context.mounted) return;
-    await openSessionPreview(context, session);
+    await openSessionPreview(context, session, pathNodeId: nodeId);
   }
 
   void _openVideo(BuildContext context, VideoPathItem item) {
@@ -89,7 +93,8 @@ class PathNodeDetailPage extends StatelessWidget {
                           return _PathItemRow(
                             item: item,
                             sessionTitle: sessionTitle,
-                            doneCount: progress.doneCount(item.id),
+                            done: progress.isItemDone(item),
+                            classProgress: progress.classes[item.id],
                             onToggle: () => context
                                 .read<PathCubit>()
                                 .toggleItemDone(item.id),
@@ -114,27 +119,38 @@ class _PathItemRow extends StatelessWidget {
   const _PathItemRow({
     required this.item,
     this.sessionTitle,
-    required this.doneCount,
+    required this.done,
+    this.classProgress,
     required this.onToggle,
     required this.onTap,
   });
 
   final PathItem item;
   final String? sessionTitle;
-  final int doneCount;
+  final bool done;
+
+  /// Set for a session item.
+  final ClassProgress? classProgress;
   final VoidCallback onToggle;
   final VoidCallback? onTap;
+
+  /// "4 of 6 done", and under it how far each skill of the class is: it can
+  /// keep the class open after the last time.
+  String _classLines(int timesAsked) => [
+        '${math.min(classProgress?.timesDone ?? 0, timesAsked)} of $timesAsked done',
+        for (final skill in classProgress?.skills ?? const <SkillProgress>[])
+          '${skill.name}: ${skill.standardsDone} of ${skill.standardsTotal} standards',
+      ].join('\n');
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<PahlevaniColors>()!;
     final cs = Theme.of(context).colorScheme;
 
-    final done = doneCount >= item.requiredCount;
     final (String title, String? subtitle, IconData icon) = switch (item) {
       SessionPathItem(:final trainingSessionId, :final repeatCount) => (
           '${repeatCount}x ${sessionTitle ?? "Session #$trainingSessionId"}',
-          '${doneCount.clamp(0, item.requiredCount)} of ${item.requiredCount} done',
+          _classLines(item.requiredCount),
           done ? Icons.check_circle_rounded : Icons.play_circle_outline_rounded,
         ),
       VideoPathItem(:final title) => (
@@ -180,8 +196,10 @@ class _PathItemRow extends StatelessWidget {
                             fontFamily: PFonts.ui,
                             fontSize: 12,
                             color: colors.onMuted),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
+                        maxLines: item is SessionPathItem ? null : 1,
+                        overflow: item is SessionPathItem
+                            ? null
+                            : TextOverflow.ellipsis),
                 ],
               ),
             ),

@@ -50,7 +50,7 @@ import '../../widgets/usage/tap_probe_ids.dart';
 /// (choosing a session is when the athlete decides), then opens the
 /// preview either way — "Not now" still lets them look at the moves.
 Future<void> openSessionPreview(BuildContext context, TrainingSession session,
-    {PreviewSource source = PreviewSource.other}) async {
+    {PreviewSource source = PreviewSource.other, int? pathNodeId}) async {
   await downloadSessionIfNeeded(context, session);
   if (!context.mounted) return;
   await Navigator.push(
@@ -62,6 +62,7 @@ Future<void> openSessionPreview(BuildContext context, TrainingSession session,
         child: SessionPreviewPage(
           session: session,
           source: source,
+          pathNodeId: pathNodeId,
           downloadLevel: kIsWeb ? null : () => _levelFromGetIt(session.id),
         ),
       ),
@@ -95,6 +96,7 @@ class SessionPreviewPage extends StatefulWidget {
       {super.key,
       required this.session,
       this.source = PreviewSource.other,
+      this.pathNodeId,
       this.downloadLevel,
       this.onStart});
 
@@ -106,6 +108,10 @@ class SessionPreviewPage extends StatefulWidget {
 
   /// Where the preview was opened from, for the usage study.
   final PreviewSource source;
+
+  /// The stop on the Path it was opened from; a session started here counts
+  /// for it.
+  final int? pathNodeId;
 
   /// Starts the session; defaults to [startSession]. For tests.
   final void Function(BuildContext context, PlayerMode mode)? onStart;
@@ -173,7 +179,8 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
     if (onStart != null) {
       onStart(context, mode);
     } else {
-      startSession(context, widget.session, mode);
+      startSession(context, widget.session, mode,
+          pathNodeId: widget.pathNodeId);
     }
   }
 

@@ -16,6 +16,7 @@ import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_download_repository.dart';
 import '../../../fakes/fake_path_progress_repository.dart';
 import '../../../fakes/fake_path_repository.dart';
+import '../../../fakes/fake_skill.dart';
 import '../../../fakes/fake_training_session_repository.dart';
 import '../../../fakes/test_seed_data.dart';
 
@@ -55,6 +56,8 @@ Widget _buildHarness({
   final pathCubit = PathCubit(
     pathRepository: FakePathRepository(path),
     progressRepository: FakePathProgressRepository(counts: counts),
+    performedSessions: FakePerformedSessionRepository(),
+    sessions: FakeTrainingSessionRepository(buildTestSnapshot()),
   );
   final trainingSessionCubit = TrainingSessionCubit(
     sessionRepository: FakeTrainingSessionRepository(buildTestSnapshot()),
