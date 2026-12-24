@@ -1,4 +1,4 @@
-import 'package:pahlevani/domain/entities/progression/session_run.dart';
+import 'package:pahlevani/domain/entities/skill/session_run.dart';
 
 /// The signed-in person's finished workouts with confirmed reps.
 abstract class SessionRunRepository {

@@ -20,7 +20,7 @@ def _script() -> None:
     sys.path.insert(0, str(Path.cwd() / "scripts"))
     import admin
 
-    ladder = {"id": 7, "name": "First push-up", "goal": "g", "progression_level": [
+    skill = {"id": 7, "name": "First push-up", "goal": "g", "skill_level": [
         {"id": 3, "position": 1, "movement_id": 1, "standards": [[30, 30], [50, 50, 50]],
          "growth_percent": 12, "regress_below_percent": 80, "regress_below_set_percent": 70}]}
     movements = pd.DataFrame([
@@ -28,7 +28,7 @@ def _script() -> None:
         {"id": 2, "name": "Warm-up", "title_fa": None, "type_id": 1}])
     with patch.multiple(
         admin,
-        load_ladder_rows=lambda: [ladder],
+        load_skill_rows=lambda: [skill],
         points_at_movements=lambda: True,
         load_equipment_rows=lambda: None,
         load_movements=lambda: movements,
@@ -84,14 +84,14 @@ class AddToSession(unittest.TestCase):
         item = at.session_state["sb_items"][0]
         self.assertEqual((item["movement_id"], item["reps_to_do"]), (2, 12))
 
-    def test_ladder_sets_come_together_and_others_go_between(self) -> None:
+    def test_skill_sets_come_together_and_others_go_between(self) -> None:
         at = _open()
-        at = _add(at, "Ladder", 7)
+        at = _add(at, "Skill", 7)
         first = at.session_state["sb_items"][0]["uid"]
         at = _add(at, "Movement", 2, after=first)
-        self.assertEqual([i["progression_id"] for i in at.session_state["sb_items"]], [7, None, 7, 7])
+        self.assertEqual([i["skill_id"] for i in at.session_state["sb_items"]], [7, None, 7, 7])
         self.assertIn("set 2", _rows(at)[2])
-        at.radio(key="sb_add_kind").set_value("Ladder").run()
+        at.radio(key="sb_add_kind").set_value("Skill").run()
         _widget(at, "selectbox", "sb_add_choice").set_value(7).run()
         self.assertTrue(_widget(at, "button", "sb_add_btn").disabled)  # it has them all
 

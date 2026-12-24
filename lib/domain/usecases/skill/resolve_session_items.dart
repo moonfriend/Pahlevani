@@ -1,4 +1,4 @@
-import 'package:pahlevani/domain/entities/progression/progression.dart';
+import 'package:pahlevani/domain/entities/skill/skill.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 
@@ -6,15 +6,15 @@ import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 /// Everything after this — preview, downloads, player — only sees the result,
 /// so another source of items (generated sessions) can take its place.
 ///
-/// - The ladder's first item is its set 1, the second its set 2, and so on;
-///   each takes exercise and reps from the ladder's step.
+/// - The skill's first item is its set 1, the second its set 2, and so on;
+///   each takes exercise and reps from the skill's step.
 /// - A set the step doesn't have (0 reps) is left out.
 /// - A Learn item is left out once its exercise is learnt.
-/// - A ladder this device doesn't know plays the item's own fallback.
+/// - A skill this device doesn't know plays the item's own fallback.
 List<TrainingItem> resolveSessionItems({
   required List<TrainingItem> items,
-  required Map<int, Progression> ladders,
-  required Map<int, LadderStep> steps,
+  required Map<int, Skill> skills,
+  required Map<int, SkillStep> steps,
   required Set<int> learntMovementIds,
 }) {
   final setsSeen = <int, int>{};
@@ -24,24 +24,24 @@ List<TrainingItem> resolveSessionItems({
       if (!learntMovementIds.contains(item.movementId)) resolved.add(item);
       continue;
     }
-    final ladder = ladders[item.progressionId];
-    final step = steps[item.progressionId];
-    if (ladder == null || step == null) {
+    final skill = skills[item.skillId];
+    final step = steps[item.skillId];
+    if (skill == null || step == null) {
       resolved.add(item);
       continue;
     }
-    final set = setsSeen.update(ladder.id, (n) => n + 1, ifAbsent: () => 0);
+    final set = setsSeen.update(skill.id, (n) => n + 1, ifAbsent: () => 0);
     final reps = set < step.targets.length ? step.targets[set] : 0;
     if (reps == 0) continue;
     resolved.add(TrainingItem(
       id: item.id,
       sessionId: item.sessionId,
-      movementId: ladder.levels[step.levelIndex].movementId,
+      movementId: skill.levels[step.levelIndex].movementId,
       position: item.position,
       prescription: RepsPresc(reps),
-      // The player counts a ladder's reps instead of showing the time.
+      // The player counts a skill's reps instead of showing the time.
       isTracked: true,
-      progressionId: item.progressionId,
+      skillId: item.skillId,
     ));
   }
   return resolved;

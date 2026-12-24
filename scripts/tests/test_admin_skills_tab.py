@@ -1,4 +1,4 @@
-"""Drives admin.py's Ladders tab and the ladder parts of its session builder
+"""Drives admin.py's Skills tab and the skill parts of its session builder
 with Streamlit's AppTest. Data comes from memory: no network, no credentials.
 """
 
@@ -44,7 +44,7 @@ def _script() -> None:
             return call
 
         def execute(self):
-            data = {"save_progression": 7, "session_assignments": [{"trainee_user_id": "sheyda"}]}
+            data = {"save_skill": 7, "session_assignments": [{"trainee_user_id": "sheyda"}]}
             return type("Resp", (), {"data": data.get(self.name, [{"id": 4}])})()
 
     class _Client:
@@ -59,8 +59,8 @@ def _script() -> None:
     fakes.get_client = lambda: _Client()
     fakes.bust_cache = lambda: None
     fakes.load_equipment_rows = lambda: None
-    fakes.load_ladder_rows = lambda: [
-        {"id": 7, "name": "First push-up", "goal": "full push-up", "progression_level": [level]}]
+    fakes.load_skill_rows = lambda: [
+        {"id": 7, "name": "First push-up", "goal": "full push-up", "skill_level": [level]}]
     fakes.points_at_movements = lambda: not st.session_state.get("no_0057")
     fakes.load_movements = lambda: pd.DataFrame([{"id": 1, "name": "Wall push-up", "type_id": 1}])
     fakes.load_movement_info = lambda: {1: {"video_url": "https://example.com/v.mp4"}}
@@ -75,10 +75,10 @@ def _script() -> None:
     fakes.load_items = lambda: pd.DataFrame([
         {"id": 90 + p, "training_session_id": 4, "position": p, "movement_id": 1, "reps_to_do": 30,
          "is_tracked": False, "kind": "learn" if p == 0 else "exercise",
-         "progression_id": None if p == 0 else 7} for p in range(4)])
+         "skill_id": None if p == 0 else 7} for p in range(4)])
     # Put back afterwards: other test files use the same admin module.
     with patch.multiple(admin, **vars(fakes)):
-        {"ladders": admin.tab_ladders, "sessions": admin.tab_sessions}[st.session_state.tab]()
+        {"skills": admin.tab_skills, "sessions": admin.tab_sessions}[st.session_state.tab]()
 
 def _open(tab: str, **state: object) -> AppTest:
     at = AppTest.from_function(_script, default_timeout=30)
@@ -92,35 +92,35 @@ def _field(at: AppTest, prefix: str):
     return next(w for w in at.text_input if w.key.startswith(prefix))
 
 
-class LaddersTab(unittest.TestCase):
+class SkillsTab(unittest.TestCase):
     def test_saves_an_edited_level_under_its_own_id(self) -> None:
-        at = _open("ladders")
+        at = _open("skills")
         at.selectbox(key="lad_select").set_value(7).run()
         _field(at, "lad_std_").input("20-20, 50-50-50").run()
         at.button(key="lad_save").click().run()
         self.assertFalse(at.exception)
         name, params = at.session_state["saved"][0]
-        self.assertEqual(name, "save_progression")
-        self.assertEqual(params["ladder"]["id"], 7)
-        level = params["ladder"]["levels"][0]
+        self.assertEqual(name, "save_skill")
+        self.assertEqual(params["details"]["id"], 7)
+        level = params["details"]["levels"][0]
         self.assertEqual((level["id"], level["standards"]), (3, [[20, 20], [50, 50, 50]]))
 
     def test_cannot_save_what_a_session_has_no_sets_for(self) -> None:
-        at = _open("ladders")
+        at = _open("skills")
         at.selectbox(key="lad_select").set_value(7).run()
         _field(at, "lad_std_").input("30-30, 40-40-40-40").run()
         self.assertIn("Sheyda", at.warning[0].value)
         self.assertTrue(at.button(key="lad_save").disabled)
 
     def test_unreadable_standards_block_saving(self) -> None:
-        at = _open("ladders")
+        at = _open("skills")
         at.selectbox(key="lad_select").set_value(7).run()
         _field(at, "lad_std_").input("thirty").run()
         self.assertEqual(len(at.error), 1)
         self.assertTrue(at.button(key="lad_save").disabled)
 
     def test_says_so_when_the_migration_is_missing(self) -> None:
-        at = _open("ladders", no_0057=True)
+        at = _open("skills", no_0057=True)
         self.assertFalse(at.exception)
         self.assertIn("0057", at.info[0].value)
 
@@ -149,10 +149,10 @@ class SessionBuilder(unittest.TestCase):
         at.button(key="down_90").click().run()
         saved = next(params for name, params in _save(at) if name == "save_session_items")
         self.assertEqual(saved["session"], 4)
-        self.assertEqual([(i["id"], i["kind"], i["progression_id"]) for i in saved["items"]],
+        self.assertEqual([(i["id"], i["kind"], i["skill_id"]) for i in saved["items"]],
                          [(91, "exercise", 7), (90, "learn", None), (92, "exercise", 7), (93, "exercise", 7)])
 
-    def test_a_ladder_session_can_be_for_everybody(self) -> None:
+    def test_a_skill_session_can_be_for_everybody(self) -> None:
         self.assertTrue(_is_public(_save(_edit(public=True))))
 
     def test_a_personal_session_stays_personal_and_its_people_can_change(self) -> None:

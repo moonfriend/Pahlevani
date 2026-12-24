@@ -3,7 +3,7 @@ kind, and their order. No Streamlit here, so it can be unit-tested; the UI is
 session_items_ui.py.
 
 An item is the builder's dict: movement_id, reps_to_do, is_tracked, kind,
-progression_id, a uid that stays with it while the list is edited, and, once
+skill_id, a uid that stays with it while the list is edited, and, once
 saved, its database id.
 """
 
@@ -15,7 +15,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from progression_admin import KIND_EXERCISE, KIND_LEARN, Ladder
+from skill_admin import KIND_EXERCISE, KIND_LEARN, Skill
 
 Item = dict[str, Any]
 
@@ -51,18 +51,18 @@ def new_learn(movement_id: int) -> Item:
     return _item(movement_id, 1, kind=KIND_LEARN)
 
 
-def missing_ladder_sets(ladder: Ladder, items: Iterable[Mapping[str, Any]]) -> list[Item]:
-    """The sets a session still lacks to hold the ladder's hardest standard."""
-    present = sum(1 for i in items if i.get("progression_id") == ladder.id)
-    first = ladder.levels[0]
-    # Movement and reps are only what app versions without ladders play.
-    return [_item(first.movement_id, first.standards[0][0], progression_id=ladder.id)
-            for _ in range(ladder.most_sets - present)]
+def missing_skill_sets(skill: Skill, items: Iterable[Mapping[str, Any]]) -> list[Item]:
+    """The sets a session still lacks to hold the skill's hardest standard."""
+    present = sum(1 for i in items if i.get("skill_id") == skill.id)
+    first = skill.levels[0]
+    # Movement and reps are only what app versions without skills play.
+    return [_item(first.movement_id, first.standards[0][0], skill_id=skill.id)
+            for _ in range(skill.most_sets - present)]
 
 
-def _item(movement_id: int, reps: int, kind: str = KIND_EXERCISE, progression_id: int | None = None) -> Item:
+def _item(movement_id: int, reps: int, kind: str = KIND_EXERCISE, skill_id: int | None = None) -> Item:
     return {"movement_id": movement_id, "reps_to_do": reps, "is_tracked": False,
-            "kind": kind, "progression_id": progression_id, "uid": uuid.uuid4().hex[:8]}
+            "kind": kind, "skill_id": skill_id, "uid": uuid.uuid4().hex[:8]}
 
 
 def insert_items(items: list[Item], new: list[Item], after: str | None) -> list[Item]:

@@ -8,7 +8,7 @@ import 'package:pahlevani/domain/entities/audio/training_item_with_audio.dart';
 import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
-import 'package:pahlevani/domain/entities/progression/ladder_set.dart';
+import 'package:pahlevani/domain/entities/skill/skill_set.dart';
 import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/domain/repositories/audio_catalog_repository.dart';
 import 'package:pahlevani/domain/repositories/download_repository.dart';
@@ -62,12 +62,12 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   final Map<int, String> _learningVideos = {};
   bool _leavingLearnItem = false;
 
-  /// Reps reached in each ladder set, by move index — the furthest attempt,
+  /// Reps reached in each skill set, by move index — the furthest attempt,
   /// also of a set that was cut short.
   final Map<int, int> _reachedReps = {};
 
-  /// Ladder id → level id of this run.
-  Map<int, int> _ladderLevels = const {};
+  /// Skill id → level id of this run.
+  Map<int, int> _skillLevels = const {};
 
   /// The user's mute choice, kept across moves for this play-through.
   bool _muted = false;
@@ -176,23 +176,23 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
 
   /// Whether finishing the move at [index] opens the Rep log (a counted
   /// move, with rep logging switched on).
-  /// A ladder's sets are confirmed together at the end instead.
+  /// A skill's sets are confirmed together at the end instead.
   bool logsReps(int index) =>
-      _repLogging && isCounted(index) && !_itemDetails[index].item.isLadderSet;
+      _repLogging && isCounted(index) && !_itemDetails[index].item.isSkillSet;
 
-  /// The ladder sets of this run, for confirming their reps at the end.
+  /// The skill sets of this run, for confirming their reps at the end.
   /// Empty in Zoorkhaneh mode: its moves loop, so nothing is counted.
-  List<LadderSet> get ladderSets => _mode == PlayerMode.zoorkhaneh
+  List<SkillSet> get skillSets => _mode == PlayerMode.zoorkhaneh
       ? const []
       : [
           for (final (i, detail) in _itemDetails.indexed)
-            if (_ladderLevels.containsKey(detail.item.progressionId))
-              LadderSet(
+            if (_skillLevels.containsKey(detail.item.skillId))
+              SkillSet(
                 index: i,
                 movementId: detail.movement.id,
                 movementName: detail.movement.name,
-                progressionId: detail.item.progressionId!,
-                levelId: _ladderLevels[detail.item.progressionId]!,
+                skillId: detail.item.skillId!,
+                levelId: _skillLevels[detail.item.skillId]!,
                 target: state.tracks[i].effectiveRepetitions,
                 reached: _reachedReps[i] ?? 0,
               ),
@@ -204,7 +204,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
       mode: _mode,
       isLearnt: movement != null && _learntMovementIds.contains(movement.id),
       hasLearningVideo: movement?.hasLearningVideo ?? false,
-      isLadderSet: movement != null && _itemDetails[index].item.isLadderSet,
+      isSkillSet: movement != null && _itemDetails[index].item.isSkillSet,
     );
   }
 
@@ -232,7 +232,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
           for (final (i, item) in queue.items.indexed)
             if (item.learningVideo != null) i: item.learningVideo!
         });
-      _ladderLevels = queue.ladderLevels;
+      _skillLevels = queue.skillLevels;
       final tracks = [for (final i in queue.items) i.track];
       for (final item in queue.items) {
         AppLogger.d('queue: "${item.track.title}" '
@@ -713,7 +713,7 @@ class SessionPlayerCubit extends Cubit<SessionPlayerState> {
   }
 
   void _noteReachedReps(int index, MoveEndReason how) {
-    if (index >= _itemDetails.length || !_itemDetails[index].item.isLadderSet) {
+    if (index >= _itemDetails.length || !_itemDetails[index].item.isSkillSet) {
       return;
     }
     // The timeline names the rep being done, so one fewer is complete.

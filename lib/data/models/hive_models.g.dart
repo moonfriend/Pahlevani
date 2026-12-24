@@ -167,7 +167,7 @@ class HiveTrainingSessionItemAdapter
       repsToDo: fields[3] as int,
       isTracked: fields[4] == null ? false : fields[4] as bool,
       kind: fields[5] as String?,
-      progressionId: fields[6] as int?,
+      skillId: fields[6] as int?,
       rowId: fields[7] as int?,
     );
   }
@@ -189,7 +189,7 @@ class HiveTrainingSessionItemAdapter
       ..writeByte(5)
       ..write(obj.kind)
       ..writeByte(6)
-      ..write(obj.progressionId)
+      ..write(obj.skillId)
       ..writeByte(7)
       ..write(obj.rowId);
   }

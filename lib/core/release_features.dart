@@ -24,11 +24,11 @@ abstract final class ReleaseFeatures {
   /// Let the database hand out the id before switching this on.
   static const trainerAssignment = false;
 
-  /// Progression ladders and Learn items (migrations 0055-0057). On: only
-  /// people who see a session with a ladder meet it (admin sets who sees a
+  /// Skills and Learn items (migrations 0055-0057). On: only
+  /// people who see a session with a skill meet it (admin sets who sees a
   /// session, the database enforces it). Off, the
   /// sessions that use them are hidden.
-  static const progression = true;
+  static const skill = true;
 
   /// The Path (7khan) tab: the stops from the admin's Path tab, progress
   /// saved on the server, finished sessions counted on it. ON for testing

@@ -1,10 +1,10 @@
-"""Progression ladders: the model and checks behind admin.py's Ladders tab
-and the ladder parts of its session builder.
+"""skills: the model and checks behind admin.py's Skills tab
+and the skill parts of its session builder.
 
 Kept apart from the Streamlit UI so it can be unit-tested
-(scripts/tests/test_progression_admin.py). The growth rules repeat the app's
-(lib/domain/usecases/progression/next_targets.dart) for the preview; both are
-tested with test/fixtures/ladder_cases.json so they can't drift apart.
+(scripts/tests/test_skill_admin.py). The growth rules repeat the app's
+(lib/domain/usecases/skill/next_targets.dart) for the preview; both are
+tested with test/fixtures/skill_cases.json so they can't drift apart.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ KIND_LEARN = "learn"
 
 @dataclass(frozen=True)
 class Level:
-    """One movement of a ladder (`progression_level`)."""
+    """One movement of a skill (`skill_level`)."""
 
     movement_id: int
     standards: tuple[Sets, ...]
@@ -56,8 +56,8 @@ class Level:
 
 
 @dataclass(frozen=True)
-class Ladder:
-    """A ladder with its levels in order (`progression`)."""
+class Skill:
+    """A skill with its levels in order (`skill`)."""
 
     name: str
     goal: str
@@ -65,13 +65,13 @@ class Ladder:
     id: int | None = None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> Ladder:
-        levels = sorted(row.get("progression_level") or [], key=lambda r: r["position"])
+    def from_row(cls, row: Mapping[str, Any]) -> Skill:
+        levels = sorted(row.get("skill_level") or [], key=lambda r: r["position"])
         return cls(id=int(row["id"]), name=row["name"], goal=row["goal"],
                    levels=tuple(Level.from_row(r) for r in levels))
 
     def to_payload(self) -> dict[str, Any]:
-        """The argument of the database function `save_progression`."""
+        """The argument of the database function `save_skill`."""
         return {"id": self.id, "name": self.name.strip(), "goal": self.goal.strip(),
                 "levels": [level.to_payload() for level in self.levels]}
 
@@ -130,24 +130,24 @@ def _spread(total: int, shape: Sets) -> Sets:
 
 # ── Checks before saving ──────────────────────────────────────────────────────
 
-def ladder_problems(
-    ladder: Ladder,
+def skill_problems(
+    skill: Skill,
     has_recording: Callable[[int], bool],
     movement_name: Callable[[int], str],
     sets_by_session: Mapping[str, int],
 ) -> list[str]:
-    """Why [ladder] can't be saved yet; empty when it can.
+    """Why [skill] can't be saved yet; empty when it can.
 
-    [sets_by_session]: session title → how many sets it has of this ladder.
+    [sets_by_session]: session title → how many sets it has of this skill.
     """
     problems = []
-    if not ladder.name.strip():
-        problems.append("Give the ladder a name.")
-    if not ladder.goal.strip():
+    if not skill.name.strip():
+        problems.append("Give the skill a name.")
+    if not skill.goal.strip():
         problems.append("Write the goal.")
-    if not ladder.levels:
+    if not skill.levels:
         problems.append("Add at least one level.")
-    for number, level in enumerate(ladder.levels, start=1):
+    for number, level in enumerate(skill.levels, start=1):
         if not level.standards:
             problems.append(f"Level {number}: add at least one standard.")
         if any(reps < 1 for s in level.standards for reps in s):
@@ -159,30 +159,30 @@ def ladder_problems(
             problems.append(f"Level {number}: “{movement_name(level.movement_id)}” has no recording, "
                             "so the player would stop there.")
     for title, sets in sets_by_session.items():
-        if sets < ladder.most_sets:
-            problems.append(f"The session “{title}” has {sets} set(s) of this ladder, but it needs "
-                            f"{ladder.most_sets}. Add sets to the session first.")
+        if sets < skill.most_sets:
+            problems.append(f"The session “{title}” has {sets} set(s) of this skill, but it needs "
+                            f"{skill.most_sets}. Add sets to the session first.")
     return problems
 
 
 def session_problems(
     items: Sequence[Mapping[str, Any]],
-    ladders: Mapping[int, Ladder],
+    skills: Mapping[int, Skill],
     has_video: Callable[[int], bool],
     movement_name: Callable[[int], str],
 ) -> list[str]:
-    """Why a session's Learn and ladder items can't be saved yet."""
+    """Why a session's Learn and skill items can't be saved yet."""
     problems = []
     for item in items:
         if item.get("kind") == KIND_LEARN and not has_video(item["movement_id"]):
             problems.append(f"“{movement_name(item['movement_id'])}” has no learning video for a Learn item.")
-    sets = Counter(i["progression_id"] for i in items if i.get("progression_id"))
-    for ladder_id, count in sets.items():
-        ladder = ladders.get(ladder_id)
-        if ladder is None:
-            problems.append(f"Ladder {ladder_id} no longer exists.")
-        elif count < ladder.most_sets:
-            problems.append(f"“{ladder.name}” goes up to {ladder.most_sets} sets, but this session has {count}. "
+    sets = Counter(i["skill_id"] for i in items if i.get("skill_id"))
+    for skill_id, count in sets.items():
+        skill = skills.get(skill_id)
+        if skill is None:
+            problems.append(f"Skill {skill_id} no longer exists.")
+        elif count < skill.most_sets:
+            problems.append(f"“{skill.name}” goes up to {skill.most_sets} sets, but this session has {count}. "
                             "Sets that aren't needed yet are hidden in the app.")
     return problems
 
@@ -203,14 +203,14 @@ def assignment_changes(before: set[str], after: set[str]) -> tuple[set[str], set
 
 
 def set_numbers(items: Sequence[Mapping[str, Any]]) -> list[int | None]:
-    """Each item's set number on its ladder, worked out from the order."""
+    """Each item's set number on its skill, worked out from the order."""
     seen: Counter[int] = Counter()
     numbers: list[int | None] = []
     for item in items:
-        ladder_id = item.get("progression_id")
-        if ladder_id:
-            seen[ladder_id] += 1
-        numbers.append(seen[ladder_id] if ladder_id else None)
+        skill_id = item.get("skill_id")
+        if skill_id:
+            seen[skill_id] += 1
+        numbers.append(seen[skill_id] if skill_id else None)
     return numbers
 
 
@@ -227,7 +227,7 @@ def session_items_payload(items: Sequence[Mapping[str, Any]]) -> list[dict[str, 
             "reps_to_do": item["reps_to_do"],
             "is_tracked": bool(item.get("is_tracked")),
             "kind": item.get("kind", KIND_EXERCISE),
-            "progression_id": item.get("progression_id"),
+            "skill_id": item.get("skill_id"),
         }
         for item in items
     ]

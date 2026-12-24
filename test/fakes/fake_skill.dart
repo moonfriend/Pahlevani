@@ -1,13 +1,13 @@
-import 'package:pahlevani/data/datasources/progression/progression_remote_datasource.dart';
-import 'package:pahlevani/domain/entities/progression/progression.dart';
-import 'package:pahlevani/domain/entities/progression/session_run.dart';
-import 'package:pahlevani/domain/repositories/progression_repository.dart';
+import 'package:pahlevani/data/datasources/skill/skill_remote_datasource.dart';
+import 'package:pahlevani/domain/entities/skill/skill.dart';
+import 'package:pahlevani/domain/entities/skill/session_run.dart';
+import 'package:pahlevani/domain/repositories/skill_repository.dart';
 import 'package:pahlevani/domain/repositories/session_run_repository.dart';
 
-/// The server's side of ladders and runs, in memory. Like
+/// The server's side of skills and runs, in memory. Like
 /// `save_session_run`, it recognises a run by its finish time.
-class FakeProgressionRemote implements ProgressionRemoteDataSource {
-  List<Map<String, dynamic>> ladders = [];
+class FakeSkillRemote implements SkillRemoteDataSource {
+  List<Map<String, dynamic>> skills = [];
   final Map<String, Map<String, dynamic>> runs = {};
   bool offline = false;
   int saveCalls = 0;
@@ -16,9 +16,9 @@ class FakeProgressionRemote implements ProgressionRemoteDataSource {
   final Set<String> refused = {};
 
   @override
-  Future<List<Map<String, dynamic>>> fetchLadders() async {
+  Future<List<Map<String, dynamic>>> fetchSkills() async {
     if (offline) throw Exception('offline');
-    return ladders;
+    return skills;
   }
 
   @override
@@ -30,7 +30,7 @@ class FakeProgressionRemote implements ProgressionRemoteDataSource {
           ...r,
           'completed_at':
               (r['completed_at'] as String).replaceFirst('Z', '+00:00'),
-          'session_run_progression': r['progressions'],
+          'session_run_progression': r['skills'],
           'session_run_set': r['sets'],
         }
     ];
@@ -45,15 +45,15 @@ class FakeProgressionRemote implements ProgressionRemoteDataSource {
   }
 }
 
-class FakeProgressionRepository implements ProgressionRepository {
-  FakeProgressionRepository([List<Progression> ladders = const []])
-      : ladders = {for (final l in ladders) l.id: l};
+class FakeSkillRepository implements SkillRepository {
+  FakeSkillRepository([List<Skill> skills = const []])
+      : skills = {for (final l in skills) l.id: l};
 
-  Map<int, Progression> ladders;
+  Map<int, Skill> skills;
   int syncs = 0;
 
   @override
-  Future<Map<int, Progression>> getLadders() async => ladders;
+  Future<Map<int, Skill>> getSkills() async => skills;
 
   @override
   Future<void> sync() async => syncs++;

@@ -1,8 +1,8 @@
 import 'package:equatable/equatable.dart';
 
-/// How far someone is on a ladder, for the preview and the Complete screen.
-class LadderProgress extends Equatable {
-  const LadderProgress({
+/// How far someone is on a skill, for the preview and the Complete screen.
+class SkillProgress extends Equatable {
+  const SkillProgress({
     required this.goal,
     required this.standardsDone,
     required this.standardsTotal,

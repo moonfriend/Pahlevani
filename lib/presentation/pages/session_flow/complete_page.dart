@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/release_features.dart';
-import '../../../domain/entities/progression/ladder_progress.dart';
+import '../../../domain/entities/skill/skill_progress.dart';
 import '../../widgets/kashi/kashi_day_tile.dart';
-import '../../widgets/progression/ladder_progress_card.dart';
+import '../../widgets/skill/skill_progress_card.dart';
 
 import '../../../core/theme/kashi/kashi_palette.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
@@ -25,7 +25,7 @@ class CompletePage extends StatefulWidget {
     required this.tileNumber,
     this.showShamseh = ReleaseFeatures.shamseh,
     required this.loggedReps,
-    this.ladders = const [],
+    this.skills = const [],
     required this.onReturnHome,
   });
 
@@ -39,8 +39,8 @@ class CompletePage extends StatefulWidget {
   /// (move name, reps) logged during this run.
   final List<(String, int)> loggedReps;
 
-  /// Where this session leaves the person on its ladders.
-  final List<LadderProgress> ladders;
+  /// Where this session leaves the person on its skills.
+  final List<SkillProgress> skills;
   final VoidCallback onReturnHome;
 
   @override
@@ -134,10 +134,10 @@ class _CompletePageState extends State<CompletePage>
                             size: 120),
                       ),
                     const SizedBox(height: 26),
-                    for (final ladder in widget.ladders)
+                    for (final skill in widget.skills)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: LadderProgressCard(progress: ladder),
+                        child: SkillProgressCard(progress: skill),
                       ),
                     _RepCards(reps: widget.loggedReps),
                     const Spacer(),

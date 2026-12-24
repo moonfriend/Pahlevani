@@ -354,7 +354,7 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
         repsToDo: reps,
         isTracked: detail.item.isTracked,
         kind: detail.item.kind.name,
-        progressionId: detail.item.progressionId,
+        skillId: detail.item.skillId,
       );
     }).toList();
     await itemBox.addAll(hiveItems);

@@ -61,13 +61,13 @@ from path_admin import PATH_VIDEO_TYPES, path_video_content_type, path_video_r2_
 from activation_gate import Activation, LockedScreen, TermsSetting, activations_csv
 from home_announcement import HomeAnnouncement
 from usage_study import RQ_VIEWS, first_use_steps, group_visits, timeline_lines
-from progression_admin import (
+from skill_admin import (
     KIND_EXERCISE,
     KIND_LEARN,
-    Ladder,
+    Skill,
     Level,
     assignment_changes,
-    ladder_problems,
+    skill_problems,
     level_sessions,
     parse_standards,
     personal_problems,
@@ -191,7 +191,7 @@ def load_items() -> pd.DataFrame:
 
 @st.cache_data(ttl=60)
 def points_at_movements() -> bool:
-    """Whether migration 0057 is applied: sessions and ladders name movements."""
+    """Whether migration 0057 is applied: sessions and skills name movements."""
     try:
         get_client().table("training_session_item").select("id,movement_id").limit(1).execute()
     except APIError as exc:
@@ -203,10 +203,10 @@ def points_at_movements() -> bool:
 _NEEDS_0057 = "This tab needs migrations 0055, 0056 and 0057 on this database."
 
 @st.cache_data(ttl=60)
-def load_ladder_rows() -> list[dict]:
-    """Progression ladders with their levels."""
-    return (get_client().table("progression")
-            .select("*, progression_level(*)").order("id").execute().data)
+def load_skill_rows() -> list[dict]:
+    """skills with their levels."""
+    return (get_client().table("skill")
+            .select("*, skill_level(*)").order("id").execute().data)
 
 @st.cache_data(ttl=60)
 def load_equipment_rows() -> list[dict] | None:
@@ -236,8 +236,8 @@ def save_assigned_people(session_id: int, people: set[str]) -> None:
         (table("session_assignments").delete().eq("session_id", session_id)
          .in_("trainee_user_id", sorted(remove)).execute())
 
-def load_ladders() -> dict[int, Ladder]:
-    return {ladder.id: ladder for ladder in map(Ladder.from_row, load_ladder_rows())}
+def load_skills() -> dict[int, Skill]:
+    return {skill.id: skill for skill in map(Skill.from_row, load_skill_rows())}
 
 @st.cache_data(ttl=60)
 def load_path_nodes() -> pd.DataFrame:
@@ -417,7 +417,7 @@ def bust_cache():
     load_movement_types.clear()
     load_movement_audio_tracks.clear()
     load_path_nodes.clear()
-    load_ladder_rows.clear()
+    load_skill_rows.clear()
     load_equipment_rows.clear()
     load_movement_info.clear()
     load_path_node_items.clear()
@@ -1311,7 +1311,7 @@ def tab_movements():
         st.warning(
             f"⚠️ Delete {len(ids_to_delete)} movement(s) ({names})? This "
             "cannot be undone, and will fail for any movement still "
-            "used by a session, ladder or workout."
+            "used by a session, skill or workout."
         )
         confirm_delete = st.checkbox(
             f"I understand this permanently deletes {len(ids_to_delete)} movement(s)",
@@ -1453,8 +1453,8 @@ def tab_sessions():
                     "reps_to_do": int(r["reps_to_do"]),
                     "is_tracked": _as_bool(r.get("is_tracked")),
                     "kind": r.get("kind") or KIND_EXERCISE,
-                    "progression_id": (int(r["progression_id"])
-                                       if pd.notna(r.get("progression_id")) else None),
+                    "skill_id": (int(r["skill_id"])
+                                       if pd.notna(r.get("skill_id")) else None),
                     "uid": str(r["id"]),
                 }
                 for _, r in session_items.iterrows()
@@ -1515,13 +1515,13 @@ def tab_sessions():
     def has_learning_video(movement_id: int) -> bool:
         return bool(movement_info.get(movement_id, {}).get("video_url"))
 
-    ladders = load_ladders()
+    skills = load_skills()
     catalog = Catalog(
         movements=movement_labels(movements.to_dict("records")),
         names=movement_names,
         default_reps=lambda m: recording_reps_of(recording_of(m)) or 1,
         learnable=frozenset(filter(has_learning_video, movement_names)),
-        ladders=ladders,
+        skills=skills,
     )
     st.session_state.setdefault(_SB_ITEMS, [])
     render_items(_SB_ITEMS, str(_kns), catalog)
@@ -1575,7 +1575,7 @@ def tab_sessions():
 
     # ── Save ──────────────────────────────────────────────────────────────────
     st.divider()
-    problems = session_problems(items, ladders, has_learning_video,
+    problems = session_problems(items, skills, has_learning_video,
                                 lambda m: movement_names.get(m, f"movement {m}"))
     problems += personal_problems(personal=personal, home_position=home_position)
     can_save = bool(title.strip()) and len(items) > 0 and not problems
@@ -1644,23 +1644,23 @@ def tab_sessions():
             st.rerun()
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Tab: Ladders
+# Tab: Skills
 # ─────────────────────────────────────────────────────────────────────────────
-# Rules and checks live in progression_admin.py; this only renders. Saving goes
-# through the database function save_progression, so a ladder is stored whole or
+# Rules and checks live in skill_admin.py; this only renders. Saving goes
+# through the database function save_skill, so a skill is stored whole or
 # not at all and its levels keep their ids (people's workouts refer to them).
 
-_LAD_FOR = "lad_for"        # which ladder the form shows (id, or None for a new one)
+_LAD_FOR = "lad_for"        # which skill the form shows (id, or None for a new one)
 _LAD_LEVELS = "lad_levels"  # list[{uid, level}] — level holds the values before editing
-_NEW_LADDER = "➕ New ladder"
+_NEW_LADDER = "➕ New skill"
 
 
-def _ladder_form_load(ladder: Ladder | None) -> None:
-    st.session_state[_LAD_FOR] = ladder.id if ladder else None
-    st.session_state["lad_name"] = ladder.name if ladder else ""
-    st.session_state["lad_goal"] = ladder.goal if ladder else ""
+def _skill_form_load(skill: Skill | None) -> None:
+    st.session_state[_LAD_FOR] = skill.id if skill else None
+    st.session_state["lad_name"] = skill.name if skill else ""
+    st.session_state["lad_goal"] = skill.goal if skill else ""
     st.session_state[_LAD_LEVELS] = [
-        {"uid": uuid.uuid4().hex[:8], "level": level} for level in (ladder.levels if ladder else ())]
+        {"uid": uuid.uuid4().hex[:8], "level": level} for level in (skill.levels if skill else ())]
 
 
 def _level_form(number: int, uid: str, level: Level, movement_names: dict[int, str]) -> Level | None:
@@ -1687,15 +1687,15 @@ def _level_form(number: int, uid: str, level: Level, movement_names: dict[int, s
                  regress_below_percent=below, regress_below_set_percent=below_set)
 
 
-def tab_ladders():
-    st.header("Ladders")
-    st.caption("A ladder leads to a goal, level by level. The app works out each person's reps from it.")
-    if st.button("↺ Reload", key="rel_ladders"):
+def tab_skills():
+    st.header("Skills")
+    st.caption("A skill leads to a goal, level by level. The app works out each person's reps from it.")
+    if st.button("↺ Reload", key="rel_skills"):
         bust_cache()
     if not points_at_movements():
         st.info(_NEEDS_0057)
         return
-    ladders = load_ladders()
+    skills = load_skills()
     movements = load_movements()
     if movements.empty:
         st.warning("No movements in the database yet.")
@@ -1710,10 +1710,10 @@ def tab_ladders():
         st.session_state.pop(_LAD_FOR, None)
     if message := st.session_state.pop("lad_message", None):
         st.success(message)
-    chosen = st.selectbox("Ladder", [None, *ladders], key="lad_select",
-                          format_func=lambda i: _NEW_LADDER if i is None else ladders[i].name)
+    chosen = st.selectbox("Skill", [None, *skills], key="lad_select",
+                          format_func=lambda i: _NEW_LADDER if i is None else skills[i].name)
     if _LAD_FOR not in st.session_state or st.session_state[_LAD_FOR] != chosen:
-        _ladder_form_load(ladders.get(chosen))
+        _skill_form_load(skills.get(chosen))
 
     name = st.text_input("Name", key="lad_name", placeholder="First push-up")
     goal = st.text_input("Goal", key="lad_goal", placeholder="full push-up",
@@ -1748,49 +1748,49 @@ def tab_ladders():
                         "level": Level(movement_id=next(iter(movement_names)), standards=())})
         st.rerun()
 
-    # Sessions already using this ladder must keep enough sets.
+    # Sessions already using this skill must keep enough sets.
     items_df, sessions_df = load_items(), load_sessions()
     sets_by_session: dict[str, int] = {}
-    if chosen is not None and not items_df.empty and "progression_id" in items_df.columns:
-        used = items_df[items_df["progression_id"] == chosen].groupby("training_session_id").size()
+    if chosen is not None and not items_df.empty and "skill_id" in items_df.columns:
+        used = items_df[items_df["skill_id"] == chosen].groupby("training_session_id").size()
         titles = sessions_df.set_index("id")["title"]
         sets_by_session = {str(titles.get(sid, sid)): int(n) for sid, n in used.items()}
 
-    ladder = Ladder(id=chosen, name=name, goal=goal, levels=tuple(levels))
-    problems = ladder_problems(ladder, lambda m: recording_for_type(type_ids.get(m)) is not None,
+    skill = Skill(id=chosen, name=name, goal=goal, levels=tuple(levels))
+    problems = skill_problems(skill, lambda m: recording_for_type(type_ids.get(m)) is not None,
                                lambda m: movement_names.get(m, f"movement {m}"), sets_by_session)
     for problem in problems:
         st.warning(problem)
-    if st.button("💾 Save ladder", type="primary", key="lad_save", disabled=not readable or bool(problems)):
+    if st.button("💾 Save skill", type="primary", key="lad_save", disabled=not readable or bool(problems)):
         try:
-            saved = get_client().rpc("save_progression", {"ladder": ladder.to_payload()}).execute().data
+            saved = get_client().rpc("save_skill", {"details": skill.to_payload()}).execute().data
         except APIError as exc:
-            _ladder_error(exc)
+            _skill_error(exc)
         else:
             bust_cache()
             st.session_state["lad_goto"] = int(saved)
-            st.session_state["lad_message"] = f"✅ Ladder **{name}** saved."
+            st.session_state["lad_message"] = f"✅ Skill **{name}** saved."
             st.rerun()
 
     if chosen is not None:
         st.divider()
-        sure = st.checkbox(f"I understand this permanently deletes “{ladders[chosen].name}”",
+        sure = st.checkbox(f"I understand this permanently deletes “{skills[chosen].name}”",
                            key=f"lad_delete_confirm_{chosen}")
-        if st.button("🗑️ Delete ladder", key="lad_delete", disabled=not sure):
+        if st.button("🗑️ Delete skill", key="lad_delete", disabled=not sure):
             try:
-                get_client().table("progression").delete().eq("id", chosen).execute()
+                get_client().table("skill").delete().eq("id", chosen).execute()
             except APIError as exc:
-                _ladder_error(exc)
+                _skill_error(exc)
             else:
                 bust_cache()
                 st.session_state["lad_goto"] = None
-                st.session_state["lad_message"] = "Ladder deleted."
+                st.session_state["lad_message"] = "Skill deleted."
                 st.rerun()
 
 
-def _ladder_error(exc: APIError) -> None:
+def _skill_error(exc: APIError) -> None:
     if exc.code == "23503":  # still referenced
-        st.error("People have trained at this level, or a session uses this ladder, so it can't be deleted.")
+        st.error("People have trained at this level, or a session uses this skill, so it can't be deleted.")
     else:
         st.error(f"Couldn't save: {exc.message}")
 
@@ -1798,7 +1798,7 @@ def _ladder_error(exc: APIError) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 # Tab: Path
 # ─────────────────────────────────────────────────────────────────────────────
-# The Godar / Milestone progression system: a single default path (id=1,
+# The Godar / Milestone skill system: a single default path (id=1,
 # seeded by migration 0036_seed_default_path.sql) made of an ordered sequence
 # of nodes, each with an ordered checklist of items (session / video /
 # quote). A node's `kind` is either 'godar' (a small waypoint) or 'milestone'
@@ -3307,8 +3307,8 @@ def tab_fitness_test_criteria():
     st.header("Fitness Test Criteria")
     st.caption(
         "The Haft Khan self-assessment rubric behind the app's Fitness Test "
-        "module. Each axis is a 7-level ladder (or, for scoring_logic="
-        "'average', 2 ladders averaged together) — enter each level's "
+        "module. Each axis is a 7-level skill (or, for scoring_logic="
+        "'average', 2 skills averaged together) — enter each level's "
         "requirement text and matching threshold below."
     )
     if st.button("↺ Reload", key="rel_fitness_test"):
@@ -3977,7 +3977,7 @@ def main():
         "📣  Home card",
         "🔓  Activation",
         "🔬  Usage study",
-        "🪜  Ladders",
+        "🎯  Skills",
     ])
     with t1: tab_movements()
     with t2: tab_sessions()
@@ -3995,7 +3995,7 @@ def main():
     with t14: tab_home_card()
     with t15: tab_activation()
     with t16: tab_usage_study()
-    with t17: tab_ladders()
+    with t17: tab_skills()
 
 
 if __name__ == "__main__":

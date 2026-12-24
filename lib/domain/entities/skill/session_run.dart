@@ -9,7 +9,7 @@ class SessionRun extends Equatable {
     required this.sessionId,
     required this.sessionTitle,
     required this.completedAt,
-    required this.ladders,
+    required this.skills,
     required this.sets,
   });
 
@@ -17,45 +17,44 @@ class SessionRun extends Equatable {
   final int? sessionId;
   final String sessionTitle;
   final DateTime completedAt;
-  final List<RunLadder> ladders;
+  final List<RunSkill> skills;
   final List<RunSet> sets;
 
-  RunLadder? ladder(int progressionId) => ladders
-      .where((l) => l.progressionId == progressionId)
-      .fold(null, (_, l) => l);
+  RunSkill? skill(int skillId) =>
+      skills.where((l) => l.skillId == skillId).fold(null, (_, l) => l);
 
-  Iterable<RunSet> setsOf(int progressionId) =>
-      sets.where((s) => s.progressionId == progressionId);
+  Iterable<RunSet> setsOf(int skillId) =>
+      sets.where((s) => s.skillId == skillId);
 
-  SessionRun copyWith({List<RunLadder>? ladders}) => SessionRun(
+  SessionRun copyWith({List<RunSkill>? skills}) => SessionRun(
         sessionId: sessionId,
         sessionTitle: sessionTitle,
         completedAt: completedAt,
-        ladders: ladders ?? this.ladders,
+        skills: skills ?? this.skills,
         sets: sets,
       );
 
   @override
   List<Object?> get props =>
-      [sessionId, sessionTitle, completedAt, ladders, sets];
+      [sessionId, sessionTitle, completedAt, skills, sets];
 }
 
-/// Which level of a ladder a workout was at.
-class RunLadder extends Equatable {
-  const RunLadder({
-    required this.progressionId,
+/// Which level of a skill a workout was at.
+class RunSkill extends Equatable {
+  const RunSkill({
+    required this.skillId,
     required this.levelId,
     this.wentBackALevel = false,
   });
 
-  final int progressionId;
+  final int skillId;
   final int levelId;
 
   /// The person chose to return to the previous level after this workout.
   final bool wentBackALevel;
 
   @override
-  List<Object?> get props => [progressionId, levelId, wentBackALevel];
+  List<Object?> get props => [skillId, levelId, wentBackALevel];
 }
 
 /// One set: what was asked and what was done.
@@ -63,18 +62,18 @@ class RunSet extends Equatable {
   const RunSet({
     required this.position,
     required this.movementId,
-    required this.progressionId,
+    required this.skillId,
     required this.targetReps,
     required this.actualReps,
   });
 
   final int position;
   final int movementId;
-  final int? progressionId;
+  final int? skillId;
   final int targetReps;
   final int actualReps;
 
   @override
   List<Object?> get props =>
-      [position, movementId, progressionId, targetReps, actualReps];
+      [position, movementId, skillId, targetReps, actualReps];
 }

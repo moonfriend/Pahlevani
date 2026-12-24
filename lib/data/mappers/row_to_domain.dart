@@ -54,5 +54,5 @@ TrainingItem mapItem(TrainingItemRow r) => TrainingItem(
       prescription: RepsPresc(r.repsToDo),
       isTracked: r.isTracked,
       kind: TrainingItemKind.parse(r.kind),
-      progressionId: r.progressionId,
+      skillId: r.skillId,
     );

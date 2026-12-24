@@ -4,7 +4,7 @@ import 'package:pahlevani/data/dtos/training_item_row.dart';
 import 'package:pahlevani/data/dtos/training_session_row.dart';
 import 'package:pahlevani/data/mappers/movement_equipment.dart';
 import 'package:pahlevani/data/mappers/row_to_domain.dart';
-import 'package:pahlevani/domain/entities/progression/progression.dart';
+import 'package:pahlevani/domain/entities/skill/skill.dart';
 import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:collection/collection.dart';
@@ -21,17 +21,17 @@ class DomainSnapshot {
   final Map<int, List<TrainingItem>> itemsBySessionId; // ordered
   final Map<int, Movement> movementsById;
 
-  /// Ladders and where this person stands on each; filled only by
+  /// Skills and where this person stands on each; filled only by
   /// DynamicSessionRepository.
-  final Map<int, Progression> laddersById;
-  final Map<int, LadderStep> ladderSteps;
+  final Map<int, Skill> skillsById;
+  final Map<int, SkillStep> skillSteps;
 
   DomainSnapshot({
     required this.sessionsById,
     required this.itemsBySessionId,
     required this.movementsById,
-    this.laddersById = const {},
-    this.ladderSteps = const {},
+    this.skillsById = const {},
+    this.skillSteps = const {},
   });
 
   bool get isNotEmpty => sessionsById.isNotEmpty;

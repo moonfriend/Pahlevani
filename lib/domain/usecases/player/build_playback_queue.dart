@@ -40,14 +40,14 @@ class PlaybackQueue {
   /// instead of playing (sessions never stream on native platforms).
   final bool audioMissing;
 
-  /// The level each of the session's ladders is played at (ladder id →
+  /// The level each of the session's skills is played at (skill id →
   /// level id), taken together with the items so a later sync can't disagree.
-  final Map<int, int> ladderLevels;
+  final Map<int, int> skillLevels;
 
   const PlaybackQueue(
       {required this.items,
       required this.audioMissing,
-      this.ladderLevels = const {}});
+      this.skillLevels = const {}});
 }
 
 /// Gathers what the player needs to play a session: its moves, each move's
@@ -83,7 +83,7 @@ class BuildPlaybackQueue {
 
     final items = <PlaybackItem>[];
     var audioMissing = false;
-    final ladderLevels = <int, int>{};
+    final skillLevels = <int, int>{};
     for (final item
         in snap.itemsBySessionId[sessionId] ?? const <TrainingItem>[]) {
       final rawMovement = snap.movementsById[item.movementId];
@@ -108,10 +108,10 @@ class BuildPlaybackQueue {
         ));
         continue;
       }
-      final step = snap.ladderSteps[item.progressionId];
+      final step = snap.skillSteps[item.skillId];
       if (step != null) {
-        final ladder = snap.laddersById[item.progressionId]!;
-        ladderLevels[ladder.id] = ladder.levels[step.levelIndex].id;
+        final skill = snap.skillsById[item.skillId]!;
+        skillLevels[skill.id] = skill.levels[step.levelIndex].id;
       }
 
       final resolvedTracks = resolveAudioTracks(
@@ -172,7 +172,7 @@ class BuildPlaybackQueue {
       ));
     }
     return PlaybackQueue(
-        items: items, audioMissing: audioMissing, ladderLevels: ladderLevels);
+        items: items, audioMissing: audioMissing, skillLevels: skillLevels);
   }
 }
 

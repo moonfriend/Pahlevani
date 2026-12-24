@@ -10,12 +10,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import streamlit as st
-from progression_admin import KIND_LEARN, Ladder, set_numbers
+from skill_admin import KIND_LEARN, Skill, set_numbers
 from session_items import (
     AT_START,
     Item,
     insert_items,
-    missing_ladder_sets,
+    missing_skill_sets,
     move_item,
     new_learn,
     new_movement,
@@ -33,7 +33,7 @@ class Catalog:
     names: Mapping[int, str]            # id → name
     default_reps: Callable[[int], int]  # the recording's reps
     learnable: frozenset[int]           # movements with a learning video
-    ladders: Mapping[int, Ladder]
+    skills: Mapping[int, Skill]
 
 
 # ── The list ──────────────────────────────────────────────────────────────────
@@ -50,8 +50,8 @@ def render_items(items_key: str, session_key: str, catalog: Catalog) -> None:
         c_name.markdown(f"**{i + 1}.** {text}")
         if item.get("kind") == KIND_LEARN:
             c_reps.caption("until learnt")
-        elif item.get("progression_id"):
-            c_reps.caption("reps from the ladder")
+        elif item.get("skill_id"):
+            c_reps.caption("reps from the skill")
         else:
             item["reps_to_do"] = c_reps.number_input(
                 "Reps", 1, 999, item["reps_to_do"], key=f"reps_{session_key}_{uid}",
@@ -76,11 +76,11 @@ def _row_texts(items: list[Item], catalog: Catalog) -> list[str]:
     texts = []
     for item, set_number in zip(items, set_numbers(items), strict=True):
         name = catalog.names.get(item["movement_id"], f"movement {item['movement_id']}")
-        ladder = catalog.ladders.get(item.get("progression_id") or 0)
+        skill = catalog.skills.get(item.get("skill_id") or 0)
         if item.get("kind") == KIND_LEARN:
             texts.append(f"🎓 Learn: {name}")
         elif set_number:
-            texts.append(f"🪜 {ladder.name if ladder else 'Deleted ladder'} · set {set_number}")
+            texts.append(f"🎯 {skill.name if skill else 'Deleted skill'} · set {set_number}")
         else:
             texts.append(name + (" · tracked" if item.get("is_tracked") else ""))
     return texts
@@ -140,17 +140,17 @@ def _learn_fields(catalog: Catalog, _items: list[Item], key: str) -> list[Item]:
     return [] if chosen is None else [new_learn(chosen)]
 
 
-def _ladder_fields(catalog: Catalog, items: list[Item], key: str) -> list[Item]:
-    ladders = catalog.ladders
-    if not ladders:
-        st.info("There are no ladders yet. Make one in the Ladders tab.")
+def _skill_fields(catalog: Catalog, items: list[Item], key: str) -> list[Item]:
+    skills = catalog.skills
+    if not skills:
+        st.info("There are no skills yet. Make one in the Skills tab.")
         return []
-    chosen = st.selectbox("Ladder", list(ladders), index=None,
-                          format_func=lambda i: f"{ladders[i].name} → {ladders[i].goal}",
+    chosen = st.selectbox("Skill", list(skills), index=None,
+                          format_func=lambda i: f"{skills[i].name} → {skills[i].goal}",
                           placeholder="Search by name…", key=f"sb_add_choice_{key}")
     if chosen is None:
         return []
-    missing = missing_ladder_sets(ladders[chosen], items)
+    missing = missing_skill_sets(skills[chosen], items)
     st.caption(f"Adds {len(missing)} set(s)." if missing else "This session already has all its sets.")
     return missing
 
@@ -166,6 +166,6 @@ _KINDS = (
     _Kind("Movement", "A move with a fixed number of reps.", _movement_fields),
     _Kind("Learn video", "Plays the learning video in the player until the student has learnt the move.",
           _learn_fields),
-    _Kind("Ladder", "Sets that adapt to the student. All its sets are added at once: move other items in "
-                    "between. The app hides sets that aren't due yet.", _ladder_fields),
+    _Kind("Skill", "Sets that adapt to the student. All its sets are added at once: move other items in "
+                    "between. The app hides sets that aren't due yet.", _skill_fields),
 )

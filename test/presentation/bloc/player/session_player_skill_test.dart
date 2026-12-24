@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pahlevani/data/repositories_impl/dynamic_session_repository.dart';
-import 'package:pahlevani/domain/entities/progression/ladder_set.dart';
+import 'package:pahlevani/domain/entities/skill/skill_set.dart';
 import 'package:pahlevani/presentation/bloc/player/player_mode.dart';
 import 'package:pahlevani/presentation/bloc/player/session_player_cubit.dart';
 
@@ -9,9 +9,9 @@ import '../../../fakes/fake_audio_player_service.dart';
 import '../../../fakes/fake_download_repository.dart';
 import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_player_notification_service.dart';
-import '../../../fakes/fake_progression.dart';
+import '../../../fakes/fake_skill.dart';
 import '../../../fakes/fake_training_session_repository.dart';
-import '../../../fakes/ladder_seed.dart';
+import '../../../fakes/skill_seed.dart';
 
 class _Downloads extends FakeDownloadRepository {
   bool learnVideoOnDevice = true;
@@ -42,8 +42,8 @@ void main() {
       audioPlayerService: audio,
       downloadRepository: downloads,
       sessionRepository: DynamicSessionRepository(
-        stored: FakeTrainingSessionRepository(buildLadderSnapshot()),
-        ladders: FakeProgressionRepository([pushUpLadder]),
+        stored: FakeTrainingSessionRepository(buildSkillSnapshot()),
+        skills: FakeSkillRepository([pushUpSkill]),
         runs: runs,
         learnt: learnt,
         enabled: true,
@@ -119,10 +119,10 @@ void main() {
     expect((await start()).state, isA<PlayerNeedsDownload>());
   });
 
-  test('a ladder set starts without the learning card, even a new movement',
+  test('a skill set starts without the learning card, even a new movement',
       () async {
     learnt.learntIds.add(201);
-    runs.runs.add(ladderRun([50, 50, 50], [50, 50, 50]));
+    runs.runs.add(skillRun([50, 50, 50], [50, 50, 50]));
     final cubit = await start();
     cubit.next();
     await settle();
@@ -141,24 +141,24 @@ void main() {
     await settle();
     await cubit.seekTo(const Duration(milliseconds: 12500));
     await settle();
-    cubit.next(); // cut short; ladder sets don't open the Rep log
+    cubit.next(); // cut short; skill sets don't open the Rep log
     await settle();
     expect(cubit.state, isA<PlayerReady>());
     expect(cubit.state.playingIndex, 2);
-    const set1 = LadderSet(
+    const set1 = SkillSet(
         index: 1,
         movementId: 201,
         movementName: 'Wall push-up',
-        progressionId: 7,
+        skillId: 7,
         levelId: 71,
         target: 30,
         reached: 12);
-    expect(cubit.ladderSets.first, set1);
-    expect(cubit.ladderSets, hasLength(2));
-    expect(cubit.ladderSets.last.reached, 0);
+    expect(cubit.skillSets.first, set1);
+    expect(cubit.skillSets, hasLength(2));
+    expect(cubit.skillSets.last.reached, 0);
   });
 
   test('Zoorkhaneh mode has nothing to confirm', () async {
-    expect((await start(PlayerMode.zoorkhaneh)).ladderSets, isEmpty);
+    expect((await start(PlayerMode.zoorkhaneh)).skillSets, isEmpty);
   });
 }

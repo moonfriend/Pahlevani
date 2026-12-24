@@ -5,17 +5,17 @@ import 'package:pahlevani/presentation/bloc/download/session_download_plans.dart
 
 import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_learnt_movements_repository.dart';
-import '../../../fakes/fake_progression.dart';
+import '../../../fakes/fake_skill.dart';
 import '../../../fakes/fake_training_session_repository.dart';
-import '../../../fakes/ladder_seed.dart';
+import '../../../fakes/skill_seed.dart';
 
 void main() {
   Future<Set<String>> audioTier({Set<int> learnt = const {}}) async {
     final plans = await buildSessionDownloadPlans(
       sessionId: 5,
       sessionRepository: DynamicSessionRepository(
-        stored: FakeTrainingSessionRepository(buildLadderSnapshot()),
-        ladders: FakeProgressionRepository([pushUpLadder]),
+        stored: FakeTrainingSessionRepository(buildSkillSnapshot()),
+        skills: FakeSkillRepository([pushUpSkill]),
         runs: FakeSessionRunRepository(),
         learnt: FakeLearntMovementsRepository(learntIds: {...learnt}),
         enabled: true,

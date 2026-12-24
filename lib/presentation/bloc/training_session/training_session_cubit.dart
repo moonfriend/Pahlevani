@@ -6,7 +6,7 @@ import 'package:equatable/equatable.dart';
 import 'package:pahlevani/data/mappers/snapshot_builders.dart';
 import 'package:pahlevani/domain/usecases/training_session/session_equipment.dart';
 import 'package:pahlevani/domain/entities/audio_catalog/movement_audio_track.dart';
-import 'package:pahlevani/domain/entities/progression/ladder_progress.dart';
+import 'package:pahlevani/domain/entities/skill/skill_progress.dart';
 import 'package:pahlevani/domain/entities/training_session/prescription.dart';
 import 'package:pahlevani/domain/entities/training_session/session_details.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
@@ -19,7 +19,7 @@ import 'package:pahlevani/domain/usecases/audio_catalog/resolve_audio_track.dart
 import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/usecases/library/library_moves.dart'
     as catalogue;
-import 'package:pahlevani/domain/usecases/progression/ladder_progress_of.dart';
+import 'package:pahlevani/domain/usecases/skill/skill_progress_of.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_sessions_ui_model.dart';
 import 'package:pahlevani/presentation/pages/training_session/download_status.dart';
 
@@ -112,7 +112,7 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
   }
 
   /// Shows the sessions as they are now, from the device — after a workout,
-  /// which can change a ladder's next session and what is learnt.
+  /// which can change a skill's next session and what is learnt.
   Future<void> reload() async {
     try {
       _currentTSSnapshot = await _sessionRepository.getTrainingSessions();
@@ -125,9 +125,9 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
     }
   }
 
-  /// How far the person is on each ladder of [sessionId].
-  List<LadderProgress> ladderProgress(int sessionId) =>
-      sessionLadderProgress(sessionId, _currentTSSnapshot);
+  /// How far the person is on each skill of [sessionId].
+  List<SkillProgress> skillProgress(int sessionId) =>
+      sessionSkillProgress(sessionId, _currentTSSnapshot);
 
   /// Loads download statuses from the repository.
   Future<void> loadInitialStatuses() async {

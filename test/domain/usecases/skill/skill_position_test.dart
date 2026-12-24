@@ -1,48 +1,46 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pahlevani/domain/entities/progression/progression.dart';
-import 'package:pahlevani/domain/entities/progression/session_run.dart';
-import 'package:pahlevani/domain/usecases/progression/ladder_position.dart';
+import 'package:pahlevani/domain/entities/skill/skill.dart';
+import 'package:pahlevani/domain/entities/skill/session_run.dart';
+import 'package:pahlevani/domain/usecases/skill/skill_position.dart';
 
-const _ladder =
-    Progression(id: 7, name: 'Push-up', goal: 'full push-up', levels: [
-  ProgressionLevel(id: 71, movementId: 101, standards: [
+const _skill = Skill(id: 7, name: 'Push-up', goal: 'full push-up', levels: [
+  SkillLevel(id: 71, movementId: 101, standards: [
     [30, 30],
     [50, 50],
     [50, 50, 50],
   ]),
-  ProgressionLevel(id: 72, movementId: 102, standards: [
+  SkillLevel(id: 72, movementId: 102, standards: [
     [10, 10],
     [20, 20],
   ]),
 ]);
 
 SessionRun _run(int level, List<int> target, List<int> actual,
-        {int day = 1, int hour = 10, bool wentBack = false, int ladder = 7}) =>
+        {int day = 1, int hour = 10, bool wentBack = false, int skill = 7}) =>
     SessionRun(
       sessionId: 1,
       sessionTitle: 'Push',
       completedAt: DateTime(2026, 12, day, hour),
-      ladders: [
-        RunLadder(
-            progressionId: ladder, levelId: level, wentBackALevel: wentBack)
+      skills: [
+        RunSkill(skillId: skill, levelId: level, wentBackALevel: wentBack)
       ],
       sets: [
         for (var i = 0; i < target.length; i++)
           RunSet(
               position: i + 1,
               movementId: 101,
-              progressionId: ladder,
+              skillId: skill,
               targetReps: target[i],
               actualReps: actual[i]),
       ],
     );
 
-LadderStep _after(SessionRun run) => ladderStep(_ladder, [run]);
+SkillStep _after(SessionRun run) => skillStep(_skill, [run]);
 
 void main() {
   test('starts at the first standard of the first level', () {
-    expect(ladderStep(_ladder, const []),
-        const LadderStep(levelIndex: 0, targets: [30, 30]));
+    expect(skillStep(_skill, const []),
+        const SkillStep(levelIndex: 0, targets: [30, 30]));
   });
 
   test('every set in full: 12% more', () {
@@ -70,41 +68,41 @@ void main() {
 
   test('last standard in full: the next level', () {
     expect(_after(_run(71, [50, 50, 50], [50, 50, 50])),
-        const LadderStep(levelIndex: 1, targets: [10, 10]));
+        const SkillStep(levelIndex: 1, targets: [10, 10]));
   });
 
   group('failing at the start of a level', () {
     test('stays there by default, however big the failure', () {
       expect(_after(_run(72, [10, 10], [7, 7])),
-          const LadderStep(levelIndex: 1, targets: [10, 10]));
+          const SkillStep(levelIndex: 1, targets: [10, 10]));
       expect(_after(_run(72, [10, 10], [2, 0])),
-          const LadderStep(levelIndex: 1, targets: [10, 10]));
+          const SkillStep(levelIndex: 1, targets: [10, 10]));
     });
 
     test('goes to the end of the previous level when the person said yes', () {
       expect(_after(_run(72, [10, 10], [2, 0], wentBack: true)),
-          const LadderStep(levelIndex: 0, targets: [50, 50, 50]));
+          const SkillStep(levelIndex: 0, targets: [50, 50, 50]));
     });
 
     test('asks only below 70% of the total', () {
-      expect(offersPreviousLevel(_ladder, 1, [10, 10], [7, 6]), isTrue);
-      expect(offersPreviousLevel(_ladder, 1, [10, 10], [7, 7]), isFalse);
+      expect(offersPreviousLevel(_skill, 1, [10, 10], [7, 6]), isTrue);
+      expect(offersPreviousLevel(_skill, 1, [10, 10], [7, 7]), isFalse);
     });
 
     test('never asks in the first level or later in a level', () {
-      expect(offersPreviousLevel(_ladder, 0, [30, 30], [1, 1]), isFalse);
-      expect(offersPreviousLevel(_ladder, 1, [11, 11], [1, 1]), isFalse);
+      expect(offersPreviousLevel(_skill, 0, [30, 30], [1, 1]), isFalse);
+      expect(offersPreviousLevel(_skill, 1, [11, 11], [1, 1]), isFalse);
     });
   });
 
   test('later in a second level, failing goes one session back', () {
     expect(_after(_run(72, [11, 11], [5, 5])),
-        const LadderStep(levelIndex: 1, targets: [10, 10]));
+        const SkillStep(levelIndex: 1, targets: [10, 10]));
   });
 
   test('the last standard of the last level: goal reached, stay there', () {
     expect(_after(_run(72, [20, 20], [20, 20])),
-        const LadderStep(levelIndex: 1, targets: [20, 20], goalReached: true));
+        const SkillStep(levelIndex: 1, targets: [20, 20], goalReached: true));
   });
 
   test('only the first run of a day counts', () {
@@ -112,30 +110,30 @@ void main() {
       _run(71, [30, 30], [30, 30], hour: 18),
       _run(71, [30, 30], [5, 5], hour: 9),
     ];
-    expect(ladderStep(_ladder, runs).targets, [27, 27]);
+    expect(skillStep(_skill, runs).targets, [27, 27]);
     expect(
-        isFirstRunOfDay(_ladder.id, runs, DateTime(2026, 12, 1, 20)), isFalse);
-    expect(isFirstRunOfDay(_ladder.id, runs, DateTime(2026, 12, 2, 8)), isTrue);
+        isFirstRunOfDay(_skill.id, runs, DateTime(2026, 12, 1, 20)), isFalse);
+    expect(isFirstRunOfDay(_skill.id, runs, DateTime(2026, 12, 2, 8)), isTrue);
   });
 
-  test('the latest day decides, in any order, and other ladders do not', () {
+  test('the latest day decides, in any order, and other skills do not', () {
     expect(
-        ladderStep(_ladder, [
+        skillStep(_skill, [
           _run(71, [34, 33], [34, 33], day: 3),
           _run(71, [30, 30], [30, 30]),
-          _run(71, [50, 50], [50, 50], day: 9, ladder: 8),
+          _run(71, [50, 50], [50, 50], day: 9, skill: 8),
         ]).targets,
         [38, 37]);
   });
 
   test('a trainer raised the first standard: growth goes on from her reps', () {
-    const edited = Progression(id: 7, name: 'x', goal: 'y', levels: [
-      ProgressionLevel(id: 71, movementId: 101, standards: [
+    const edited = Skill(id: 7, name: 'x', goal: 'y', levels: [
+      SkillLevel(id: 71, movementId: 101, standards: [
         [40, 40],
       ]),
     ]);
     expect(
-        ladderStep(edited, [
+        skillStep(edited, [
           _run(71, [30, 30], [30, 30])
         ]).targets,
         [34, 33]);

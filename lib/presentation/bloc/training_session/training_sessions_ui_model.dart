@@ -23,7 +23,7 @@ class TrainingSessionsUiModel extends Equatable {
   final Map<int, int> sessionDurations;
 
   /// Today's items per session. Part of the state so that new reps on a
-  /// ladder count as a change even when moves and minutes stay the same.
+  /// skill count as a change even when moves and minutes stay the same.
   final Map<int, List<TrainingItem>> sessionItems;
 
   /// What each session needs, by name; empty for nothing.

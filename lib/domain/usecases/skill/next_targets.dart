@@ -1,20 +1,20 @@
 import 'dart:math';
 
-import 'package:pahlevani/domain/entities/progression/progression.dart';
+import 'package:pahlevani/domain/entities/skill/skill.dart';
 
-/// The reps of a ladder's sessions, worked out instead of stored.
+/// The reps of a skill's sessions, worked out instead of stored.
 ///
 /// The total grows by the level's percentage up to the next standard, and is
 /// spread over the sets in that standard's shape: after 50·50, on the way to
 /// 50·50·50, comes 38·37·37.
 ///
-/// `scripts/progression_admin.py` has the same rules for its preview; both
-/// are tested with test/fixtures/ladder_cases.json.
+/// `scripts/skill_admin.py` has the same rules for its preview; both
+/// are tested with test/fixtures/skill_cases.json.
 
 int totalReps(List<int> sets) => sets.fold(0, (sum, reps) => sum + reps);
 
 /// The session after [targets], or null when the last standard is done.
-List<int>? harderTargets(ProgressionLevel level, List<int> targets) {
+List<int>? harderTargets(SkillLevel level, List<int> targets) {
   final total = totalReps(targets);
   for (final standard in level.standards) {
     final standardTotal = totalReps(standard);
@@ -28,7 +28,7 @@ List<int>? harderTargets(ProgressionLevel level, List<int> targets) {
 
 /// The session before [targets]. Below the first standard it keeps shrinking
 /// by the same percentage, down to a single rep.
-List<int> easierTargets(ProgressionLevel level, List<int> targets) {
+List<int> easierTargets(SkillLevel level, List<int> targets) {
   final total = totalReps(targets);
   final easier =
       levelSessions(level).where((s) => totalReps(s) < total).lastOrNull;
@@ -39,7 +39,7 @@ List<int> easierTargets(ProgressionLevel level, List<int> targets) {
 }
 
 /// Every session of a level when each one is done in full.
-List<List<int>> levelSessions(ProgressionLevel level) {
+List<List<int>> levelSessions(SkillLevel level) {
   final sessions = <List<int>>[];
   for (List<int>? next = level.standards.first;
       next != null;
@@ -50,7 +50,7 @@ List<List<int>> levelSessions(ProgressionLevel level) {
 }
 
 /// How many sessions, [targets] included, until the next standard is done.
-int sessionsToNextStandard(ProgressionLevel level, List<int> targets) {
+int sessionsToNextStandard(SkillLevel level, List<int> targets) {
   final totals = level.standards.map(totalReps).toSet();
   var count = 1;
   List<int>? next = targets;

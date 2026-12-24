@@ -29,7 +29,7 @@ import '../../bloc/training_session/training_session_cubit.dart';
 import '../../widgets/exercise_image_provider.dart';
 import '../../widgets/kashi/kashi_action_button.dart';
 import '../../widgets/kashi/khatam.dart';
-import '../../widgets/progression/ladder_progress_card.dart';
+import '../../widgets/skill/skill_progress_card.dart';
 import '../../layout/kashi_layout.dart';
 import '../library/learning_card_page.dart';
 import '../library/open_move_card.dart';
@@ -256,10 +256,10 @@ class _SessionPreviewPageState extends State<SessionPreviewPage> {
             ? null
             : seconds.fold<int>(0, (a, s) => a + (s ?? 0));
     final moveRows = [
-      for (final ladder in sessions.ladderProgress(_sessionId))
+      for (final skill in sessions.skillProgress(_sessionId))
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: LadderProgressCard(progress: ladder),
+          child: SkillProgressCard(progress: skill),
         ),
       if (moves.isEmpty)
         Padding(

@@ -3,27 +3,27 @@ import 'dart:convert';
 
 import 'package:hive/hive.dart';
 import 'package:pahlevani/core/utils/app_logger.dart';
-import 'package:pahlevani/data/datasources/progression/progression_remote_datasource.dart';
-import 'package:pahlevani/data/mappers/progression_mapper.dart';
-import 'package:pahlevani/domain/entities/progression/session_run.dart';
+import 'package:pahlevani/data/datasources/skill/skill_remote_datasource.dart';
+import 'package:pahlevani/data/mappers/skill_mapper.dart';
+import 'package:pahlevani/domain/entities/skill/session_run.dart';
 import 'package:pahlevani/domain/repositories/auth_repository.dart';
 import 'package:pahlevani/domain/repositories/session_run_repository.dart';
 
 /// Runs live on the device first, so training works offline, and per person,
-/// so two people sharing a phone never move each other's ladder.
+/// so two people sharing a phone never move each other's skill.
 ///
 /// Stored as JSON in a plain `Box<String>` (no Hive type id), under
 /// "person|finish time" — the same pair the server recognises a run by.
 class SessionRunRepositoryImpl implements SessionRunRepository {
   SessionRunRepositoryImpl({
-    required ProgressionRemoteDataSource remote,
+    required SkillRemoteDataSource remote,
     required AuthRepository auth,
   })  : _remote = remote,
         _auth = auth;
 
   static const boxName = 'session_runs';
 
-  final ProgressionRemoteDataSource _remote;
+  final SkillRemoteDataSource _remote;
   final AuthRepository _auth;
   Future<void>? _sending;
 

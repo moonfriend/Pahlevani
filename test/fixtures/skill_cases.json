@@ -1,8 +1,8 @@
 {
-  "about": "Examples of the ladder rules. Read by the app's tests (test/domain/usecases/progression) and admin's (scripts/tests/test_progression_admin.py), so the two can't drift apart.",
+  "about": "Examples of the skill rules. Read by the app's tests (test/domain/usecases/skill) and admin's (scripts/tests/test_skill_admin.py), so the two can't drift apart.",
   "level_sessions": [
     {
-      "name": "the first push-up ladder",
+      "name": "the first push-up skill",
       "standards": [[30, 30], [50, 50], [50, 50, 50]],
       "growth_percent": 12,
       "sessions": [[30, 30], [34, 33], [38, 37], [42, 42], [47, 47], [50, 50], [38, 37, 37], [42, 42, 41], [47, 47, 46], [50, 50, 50]]

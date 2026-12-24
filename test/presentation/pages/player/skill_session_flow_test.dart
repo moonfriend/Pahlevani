@@ -30,12 +30,12 @@ import '../../../fakes/fake_audio_player_service.dart';
 import '../../../fakes/fake_download_repository.dart';
 import '../../../fakes/fake_learnt_movements_repository.dart';
 import '../../../fakes/fake_player_notification_service.dart';
-import '../../../fakes/fake_progression.dart';
+import '../../../fakes/fake_skill.dart';
 import '../../../fakes/fake_training_history_repository.dart';
 import '../../../fakes/fake_training_session_repository.dart';
 import '../../../fakes/fake_video_player_platform.dart';
 import '../../../fakes/fake_wakelock_plus_platform.dart';
-import '../../../fakes/ladder_seed.dart';
+import '../../../fakes/skill_seed.dart';
 
 class _Downloads extends FakeDownloadRepository {
   @override
@@ -60,8 +60,8 @@ void main() {
     VideoPlayerPlatform.instance = video;
     wakelockPlusPlatformInstance = FakeWakelockPlusPlatform();
     sessions = DynamicSessionRepository(
-      stored: FakeTrainingSessionRepository(buildLadderSnapshot()),
-      ladders: FakeProgressionRepository([pushUpLadder]),
+      stored: FakeTrainingSessionRepository(buildSkillSnapshot()),
+      skills: FakeSkillRepository([pushUpSkill]),
       runs: runs,
       learnt: learnt,
       enabled: true,
@@ -161,7 +161,7 @@ void main() {
 
   testWidgets('confirming the reps stores the run and shows the way to go',
       (tester) async {
-    runs.runs.add(ladderRun([42, 42], [42, 42]));
+    runs.runs.add(skillRun([42, 42], [42, 42]));
     final cubit = await open(tester);
     await finish(tester, cubit);
     expect(find.byType(ConfirmRepsPage), findsOneWidget);
@@ -195,15 +195,15 @@ void main() {
 
   testWidgets('a big failure at a level start asks before going back',
       (tester) async {
-    runs.runs.add(ladderRun([50, 50, 50], [50, 50, 50]));
+    runs.runs.add(skillRun([50, 50, 50], [50, 50, 50]));
     await finish(tester, await open(tester));
     await tester.tap(find.text('Save')); // 0 of 10 and 0 of 10
     await settle(tester);
     expect(find.text('Go back to the previous level?'), findsOneWidget);
     await tester.tap(find.text('Previous level'));
     await settle(tester);
-    expect(runs.runs.last.ladders.single.wentBackALevel, isTrue);
-    expect((await sessions.getTrainingSessions()).ladderSteps[7]!.targets,
+    expect(runs.runs.last.skills.single.wentBackALevel, isTrue);
+    expect((await sessions.getTrainingSessions()).skillSteps[7]!.targets,
         [50, 50, 50]);
   });
 
@@ -275,7 +275,7 @@ void main() {
 
     // After the workout the preview shows the next session.
     learnt.learntIds.add(201);
-    runs.runs.add(ladderRun([30, 30], [30, 30]));
+    runs.runs.add(skillRun([30, 30], [30, 30]));
     await cubit.reload();
     await settle(tester);
     expect(find.text('Learn: Wall push-up'), findsNothing);

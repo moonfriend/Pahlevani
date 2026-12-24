@@ -34,10 +34,10 @@ AfterMove afterMove(
 /// Whether a move starts by itself when reached. In Learning mode a move
 /// that isn't learnt yet waits for the user's "Go" — but only when it has a
 /// learning video; the rest play straight on ("How to" still shows them).
-/// A ladder's sets never wait: their session teaches with a Learn item.
+/// A skill's sets never wait: their session teaches with a Learn item.
 bool moveStartsOnItsOwn(
         {required PlayerMode mode,
         required bool isLearnt,
         bool hasLearningVideo = true,
-        bool isLadderSet = false}) =>
-    mode != PlayerMode.learning || isLearnt || !hasLearningVideo || isLadderSet;
+        bool isSkillSet = false}) =>
+    mode != PlayerMode.learning || isLearnt || !hasLearningVideo || isSkillSet;

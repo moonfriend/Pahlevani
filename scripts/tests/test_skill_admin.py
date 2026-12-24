@@ -2,11 +2,11 @@ import json
 import unittest
 from pathlib import Path
 
-from progression_admin import (
-    Ladder,
+from skill_admin import (
+    Skill,
     Level,
     assignment_changes,
-    ladder_problems,
+    skill_problems,
     level_sessions,
     parse_standards,
     personal_problems,
@@ -17,13 +17,13 @@ from progression_admin import (
 )
 
 CASES = json.loads(
-    (Path(__file__).resolve().parents[2] / "test/fixtures/ladder_cases.json").read_text())
+    (Path(__file__).resolve().parents[2] / "test/fixtures/skill_cases.json").read_text())
 WALL = Level(movement_id=1, standards=((30, 30), (50, 50), (50, 50, 50)))
-LADDER = Ladder(id=7, name="First push-up", goal="full push-up", levels=(WALL,))
+LADDER = Skill(id=7, name="First push-up", goal="full push-up", levels=(WALL,))
 
 
-def problems(ladder: Ladder, recorded: bool = True, sessions: dict[str, int] | None = None) -> list[str]:
-    return ladder_problems(ladder, lambda _: recorded, lambda _: "Wall push-up", sessions or {})
+def problems(skill: Skill, recorded: bool = True, sessions: dict[str, int] | None = None) -> list[str]:
+    return skill_problems(skill, lambda _: recorded, lambda _: "Wall push-up", sessions or {})
 
 
 class Growth(unittest.TestCase):
@@ -47,26 +47,26 @@ class Standards(unittest.TestCase):
                 parse_standards(text)
 
 
-class LadderChecks(unittest.TestCase):
-    def test_a_good_ladder(self) -> None:
+class SkillChecks(unittest.TestCase):
+    def test_a_good_skill(self) -> None:
         self.assertEqual(problems(LADDER, sessions={"S": 3}), [])
 
     def test_each_problem_is_named(self) -> None:
-        self.assertEqual(len(problems(Ladder("", " ", ()))), 3)
+        self.assertEqual(len(problems(Skill("", " ", ()))), 3)
         self.assertEqual(len(problems(LADDER, recorded=False)), 1)
         self.assertEqual(len(problems(LADDER, sessions={"S": 2})), 1)
         for standards in ((), ((30,), (30,)), ((0, 5),)):
-            self.assertEqual(len(problems(Ladder("a", "b", (Level(1, standards),)))), 1, standards)
+            self.assertEqual(len(problems(Skill("a", "b", (Level(1, standards),)))), 1, standards)
 
     def test_round_trip(self) -> None:
-        row = {"id": 7, "name": "First push-up", "goal": "full push-up", "progression_level": [
+        row = {"id": 7, "name": "First push-up", "goal": "full push-up", "skill_level": [
             {**LADDER.to_payload()["levels"][0], "id": 3, "position": 2},
             {**LADDER.to_payload()["levels"][0], "id": 9, "position": 1}]}
-        self.assertEqual([lv.id for lv in Ladder.from_row(row).levels], [9, 3])
+        self.assertEqual([lv.id for lv in Skill.from_row(row).levels], [9, 3])
 
 
 PLAIN = {"movement_id": 5, "reps_to_do": 2, "is_tracked": True}
-SET = {"movement_id": 1, "reps_to_do": 30, "progression_id": 7}
+SET = {"movement_id": 1, "reps_to_do": 30, "skill_id": 7}
 LEARN = {"movement_id": 1, "reps_to_do": 1, "kind": "learn"}
 
 
@@ -81,11 +81,11 @@ class SessionItems(unittest.TestCase):
         self.assertEqual(self.check([LEARN, SET, PLAIN, SET, SET]), [])
         self.assertEqual(len(self.check([SET, SET])), 1)
         self.assertEqual(len(self.check([LEARN], video=False)), 1)
-        self.assertEqual(len(self.check([{**SET, "progression_id": 8}])), 1)
+        self.assertEqual(len(self.check([{**SET, "skill_id": 8}])), 1)
 
     def test_saved_items_keep_their_id_and_new_ones_have_none(self) -> None:
         payload = session_items_payload([SET, {**PLAIN, "id": 12}, LEARN])
-        self.assertEqual([(i["id"], i["kind"], i["progression_id"]) for i in payload],
+        self.assertEqual([(i["id"], i["kind"], i["skill_id"]) for i in payload],
                          [(None, "exercise", 7), (12, "exercise", None), (None, "learn", None)])
 
 

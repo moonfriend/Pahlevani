@@ -32,15 +32,15 @@ Future<Map<DownloadTier, DownloadPlan>> buildSessionDownloadPlans({
   };
 }
 
-/// The exercise each of the session's ladders moves to next, if any.
+/// The exercise each of the session's skills moves to next, if any.
 List<Movement> nextLevelMovements(
     List<ItemDetail> items, DomainSnapshot snapshot) {
   final movements = <Movement>[];
-  for (final id in {for (final d in items) d.item.progressionId}) {
-    final ladder = snapshot.laddersById[id];
-    final step = snapshot.ladderSteps[id];
-    if (ladder == null || step == null) continue;
-    final next = ladder.levels.elementAtOrNull(step.levelIndex + 1);
+  for (final id in {for (final d in items) d.item.skillId}) {
+    final skill = snapshot.skillsById[id];
+    final step = snapshot.skillSteps[id];
+    if (skill == null || step == null) continue;
+    final next = skill.levels.elementAtOrNull(step.levelIndex + 1);
     final movement = snapshot.movementsById[next?.movementId];
     if (movement != null) movements.add(movement);
   }

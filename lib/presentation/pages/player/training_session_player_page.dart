@@ -31,10 +31,10 @@ import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/presentation/bloc/player/session_player_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/move_progress_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/player_mode.dart';
-import 'package:pahlevani/domain/entities/progression/ladder_progress.dart';
-import 'package:pahlevani/domain/entities/progression/ladder_set.dart';
+import 'package:pahlevani/domain/entities/skill/skill_progress.dart';
+import 'package:pahlevani/domain/entities/skill/skill_set.dart';
 import 'package:pahlevani/domain/repositories/session_run_repository.dart';
-import 'package:pahlevani/domain/usecases/progression/finish_ladder_run.dart';
+import 'package:pahlevani/domain/usecases/skill/finish_skill_run.dart';
 import 'package:pahlevani/presentation/pages/session_flow/complete_page.dart';
 import 'package:pahlevani/presentation/pages/session_flow/confirm_reps_page.dart';
 import 'package:pahlevani/presentation/widgets/player/learn_view.dart';
@@ -270,8 +270,8 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     }
   }
 
-  /// Every ladder set of this run on one screen; null when left unconfirmed.
-  Future<List<int>?> _confirmReps(BuildContext context, List<LadderSet> sets) =>
+  /// Every skill set of this run on one screen; null when left unconfirmed.
+  Future<List<int>?> _confirmReps(BuildContext context, List<SkillSet> sets) =>
       Navigator.push<List<int>>(
         context,
         MaterialPageRoute(
@@ -284,25 +284,25 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
         ),
       );
 
-  /// Stores the confirmed reps, which moves the ladders, and returns where
+  /// Stores the confirmed reps, which moves the skills, and returns where
   /// that leaves the person. Asks first where the start of a level went
   /// badly wrong.
-  Future<List<LadderProgress>> _saveLadderRun(BuildContext context,
-      List<LadderSet> sets, List<int> confirmed, DateTime completedAt) async {
-    final finish = FinishLadderRun(
+  Future<List<SkillProgress>> _saveSkillRun(BuildContext context,
+      List<SkillSet> sets, List<int> confirmed, DateTime completedAt) async {
+    final finish = FinishSkillRun(
       sessions: getIt<TrainingSessionRepository>(),
       runs: getIt<SessionRunRepository>(),
     );
-    final run = FinishLadderRun.runOf(
+    final run = FinishSkillRun.runOf(
         session: _session,
         sets: sets,
         actual: confirmed,
         completedAt: completedAt);
     try {
       final goBackOn = <int>{};
-      for (final ladder in await finish.laddersToAskAbout(run)) {
+      for (final skill in await finish.skillsToAskAbout(run)) {
         if (!context.mounted) return const [];
-        if (await _asksForPreviousLevel(context)) goBackOn.add(ladder.id);
+        if (await _asksForPreviousLevel(context)) goBackOn.add(skill.id);
       }
       return await finish.save(run, goBackOn: goBackOn);
     } catch (e, st) {
@@ -359,13 +359,13 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
   /// the Rep log, then replaces the player with the Complete screen (tile N
   /// lands in the shamseh).
   Future<void> _handleSessionFinished(BuildContext context) async {
-    final sets = _cubit.ladderSets;
+    final sets = _cubit.skillSets;
     final confirmed = sets.isEmpty ? null : await _confirmReps(context, sets);
     if (!mounted || !context.mounted) return;
     final completedAt = DateTime.now();
-    final ladders = confirmed == null
-        ? const <LadderProgress>[]
-        : await _saveLadderRun(context, sets, confirmed, completedAt);
+    final skills = confirmed == null
+        ? const <SkillProgress>[]
+        : await _saveSkillRun(context, sets, confirmed, completedAt);
     if (!mounted || !context.mounted) return;
     final logged = {
       ..._cubit.loggedReps,
@@ -407,7 +407,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
         settings: AppRoutes.settings(AppRoutes.complete),
         builder: (completeContext) => CompletePage(
           tileNumber: tileNumber,
-          ladders: ladders,
+          skills: skills,
           loggedReps: [
             for (final i in loggedIndexes)
               if (i < tracks.length) (tracks[i].displayName, logged[i]!)

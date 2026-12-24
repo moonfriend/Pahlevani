@@ -31,10 +31,10 @@ class TrainingItem {
 
   final TrainingItemKind kind;
 
-  /// The ladder this item is a set of; null for fixed reps. Its exercise and
-  /// reps then come from the ladder (see resolveSessionItems) and the ones
+  /// The skill this item is a set of; null for fixed reps. Its exercise and
+  /// reps then come from the skill (see resolveSessionItems) and the ones
   /// stored here are only a fallback.
-  final int? progressionId;
+  final int? skillId;
 
   const TrainingItem({
     required this.id,
@@ -44,9 +44,9 @@ class TrainingItem {
     required this.prescription,
     this.isTracked = false,
     this.kind = TrainingItemKind.exercise,
-    this.progressionId,
+    this.skillId,
   });
 
   bool get isLearn => kind == TrainingItemKind.learn;
-  bool get isLadderSet => progressionId != null;
+  bool get isSkillSet => skillId != null;
 }

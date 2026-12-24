@@ -2,13 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
-import 'package:pahlevani/data/repositories_impl/progression_repository_impl.dart';
+import 'package:pahlevani/data/repositories_impl/skill_repository_impl.dart';
 import 'package:pahlevani/data/repositories_impl/session_run_repository_impl.dart';
 import 'package:pahlevani/domain/entities/auth/app_user.dart';
 
 import '../../fakes/fake_auth_repository.dart';
-import '../../fakes/fake_progression.dart';
-import '../../fakes/ladder_seed.dart';
+import '../../fakes/fake_skill.dart';
+import '../../fakes/skill_seed.dart';
 
 class _Auth extends FakeAuthRepository {
   AppUser? user = const AppUser(id: 'sheyda');
@@ -19,13 +19,13 @@ class _Auth extends FakeAuthRepository {
 
 void main() {
   late Directory dir;
-  late FakeProgressionRemote remote;
+  late FakeSkillRemote remote;
   late _Auth auth;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('session_runs');
     Hive.init(dir.path);
-    remote = FakeProgressionRemote();
+    remote = FakeSkillRemote();
     auth = _Auth();
   });
 
@@ -37,7 +37,7 @@ void main() {
   SessionRunRepositoryImpl repository() =>
       SessionRunRepositoryImpl(remote: remote, auth: auth);
 
-  final first = ladderRun([30, 30], [30, 28],
+  final first = skillRun([30, 30], [30, 28],
       at: DateTime.utc(2026, 12, 1, 9, 30, 15, 123, 456));
 
   test('offline: kept on the phone, sent once with the next sync', () async {
@@ -66,15 +66,14 @@ void main() {
     await repository().sync();
     final runs = await repository().getRuns();
     expect(runs.single.sets, first.sets);
-    expect(runs.single.ladders, first.ladders);
+    expect(runs.single.skills, first.skills);
     expect(runs.single.completedAt, first.completedAt);
   });
 
   test('a run the server refuses stays, and does not block the next', () async {
     remote.refused.add('bad');
     final repo = repository();
-    await repo
-        .save(ladderRun([1], [1], title: 'bad', at: DateTime(2026, 1, 1)));
+    await repo.save(skillRun([1], [1], title: 'bad', at: DateTime(2026, 1, 1)));
     await repo.save(first);
     await repo.sync();
     expect(remote.runs, hasLength(1));
@@ -102,13 +101,13 @@ void main() {
     expect(() => repository().save(first), throwsStateError);
   });
 
-  group('ladders', () {
+  group('skills', () {
     final row = {
       'id': 7,
       'name': 'First push-up',
       'goal': 'full push-up',
-      'progression_level': [
-        for (final (position, level) in pushUpLadder.levels.indexed)
+      'skill_level': [
+        for (final (position, level) in pushUpSkill.levels.indexed)
           {
             'id': level.id,
             'position': position + 1,
@@ -122,21 +121,21 @@ void main() {
     };
 
     test('are read in level order and kept for offline', () async {
-      remote.ladders = [row];
-      await ProgressionRepositoryImpl(remote: remote).sync();
+      remote.skills = [row];
+      await SkillRepositoryImpl(remote: remote).sync();
       remote.offline = true;
-      final reopened = ProgressionRepositoryImpl(remote: remote);
+      final reopened = SkillRepositoryImpl(remote: remote);
       await reopened.sync();
-      expect(await reopened.getLadders(), {7: pushUpLadder});
+      expect(await reopened.getSkills(), {7: pushUpSkill});
     });
 
-    test('a ladder deleted on the server goes', () async {
-      remote.ladders = [row];
-      final repo = ProgressionRepositoryImpl(remote: remote);
+    test('a skill deleted on the server goes', () async {
+      remote.skills = [row];
+      final repo = SkillRepositoryImpl(remote: remote);
       await repo.sync();
-      remote.ladders = [];
+      remote.skills = [];
       await repo.sync();
-      expect(await repo.getLadders(), isEmpty);
+      expect(await repo.getSkills(), isEmpty);
     });
   });
 }

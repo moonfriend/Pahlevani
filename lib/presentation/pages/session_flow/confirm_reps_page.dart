@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/kashi/kashi_colors.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
-import '../../../domain/entities/progression/ladder_set.dart';
+import '../../../domain/entities/skill/skill_set.dart';
 import '../../widgets/kashi/kashi_action_button.dart';
 import '../../widgets/kashi/kashi_stepper_button.dart';
 
-/// The end of a ladder session: every set with the reps the audio got to,
+/// The end of a skill session: every set with the reps the audio got to,
 /// to confirm or correct in one go. The next session is worked out from
 /// these numbers, so leaving without Save changes nothing.
 ///
@@ -18,7 +18,7 @@ class ConfirmRepsPage extends StatefulWidget {
       required this.onSave,
       required this.onSkip});
 
-  final List<LadderSet> sets;
+  final List<SkillSet> sets;
 
   /// The confirmed reps, one per set.
   final ValueChanged<List<int>> onSave;
@@ -35,13 +35,11 @@ class _ConfirmRepsPageState extends State<ConfirmRepsPage> {
 
   void _change(int set, int by) => setState(() => _reps[set] += by);
 
-  /// "Wall push-up · set 2": sets are counted per ladder.
+  /// "Wall push-up · set 2": sets are counted per skill.
   String _name(int i) {
     final set = widget.sets[i];
-    final number = widget.sets
-        .take(i + 1)
-        .where((s) => s.progressionId == set.progressionId)
-        .length;
+    final number =
+        widget.sets.take(i + 1).where((s) => s.skillId == set.skillId).length;
     return '${set.movementName} · set $number';
   }
 

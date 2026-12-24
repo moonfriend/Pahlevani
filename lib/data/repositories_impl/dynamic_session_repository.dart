@@ -5,32 +5,32 @@ import 'package:pahlevani/domain/entities/training_session/session_details.dart'
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 import 'package:pahlevani/domain/entities/training_session/training_session.dart';
 import 'package:pahlevani/domain/repositories/learnt_movements_repository.dart';
-import 'package:pahlevani/domain/repositories/progression_repository.dart';
+import 'package:pahlevani/domain/repositories/skill_repository.dart';
 import 'package:pahlevani/domain/repositories/session_run_repository.dart';
 import 'package:pahlevani/domain/repositories/training_session_repository.dart';
-import 'package:pahlevani/domain/usecases/progression/ladder_position.dart';
-import 'package:pahlevani/domain/usecases/progression/resolve_session_items.dart';
+import 'package:pahlevani/domain/usecases/skill/skill_position.dart';
+import 'package:pahlevani/domain/usecases/skill/resolve_session_items.dart';
 
 /// Hands out sessions as this person does them today: the stored sessions
-/// with their ladders worked out (see [resolveSessionItems]).
+/// with their skills worked out (see [resolveSessionItems]).
 ///
 /// A decorator, so the list, preview, downloads and player all read the same
-/// result without knowing that ladders exist. With [enabled] off, sessions
+/// result without knowing that skills exist. With [enabled] off, sessions
 /// that need the feature are hidden — their fallback reps would never adapt.
 class DynamicSessionRepository implements TrainingSessionRepository {
   DynamicSessionRepository({
     required TrainingSessionRepository stored,
-    required ProgressionRepository ladders,
+    required SkillRepository skills,
     required SessionRunRepository runs,
     required LearntMovementsRepository learnt,
-    this.enabled = ReleaseFeatures.progression,
+    this.enabled = ReleaseFeatures.skill,
   })  : _stored = stored,
-        _ladders = ladders,
+        _skills = skills,
         _runs = runs,
         _learnt = learnt;
 
   final TrainingSessionRepository _stored;
-  final ProgressionRepository _ladders;
+  final SkillRepository _skills;
   final SessionRunRepository _runs;
   final LearntMovementsRepository _learnt;
   final bool enabled;
@@ -45,7 +45,7 @@ class DynamicSessionRepository implements TrainingSessionRepository {
   Future<DomainSnapshot> syncFromRemote() async {
     final (stored, _, _) = await (
       _stored.syncFromRemote(),
-      enabled ? _ladders.sync() : Future<void>.value(),
+      enabled ? _skills.sync() : Future<void>.value(),
       enabled ? _runs.sync() : Future<void>.value(),
     ).wait;
     return _resolve(stored);
@@ -53,19 +53,19 @@ class DynamicSessionRepository implements TrainingSessionRepository {
 
   Future<DomainSnapshot> _resolve(DomainSnapshot stored) async {
     if (!enabled) return _withoutDynamicSessions(stored);
-    final ladders = await _ladders.getLadders();
+    final skills = await _skills.getSkills();
     final runs = await _runs.getRuns();
     final learnt = await _learnt.getLearntMovementIds();
     // A level whose exercise isn't here can't be played; its fallback can.
     final playable = {
-      for (final ladder in ladders.values)
-        if (ladder.levels.isNotEmpty &&
-            ladder.levels
+      for (final skill in skills.values)
+        if (skill.levels.isNotEmpty &&
+            skill.levels
                 .every((l) => stored.movementsById.containsKey(l.movementId)))
-          ladder.id: ladder,
+          skill.id: skill,
     };
     final steps = {
-      for (final ladder in playable.values) ladder.id: ladderStep(ladder, runs),
+      for (final skill in playable.values) skill.id: skillStep(skill, runs),
     };
     return DomainSnapshot(
       sessionsById: {...stored.sessionsById},
@@ -74,19 +74,19 @@ class DynamicSessionRepository implements TrainingSessionRepository {
             in stored.itemsBySessionId.entries)
           id: resolveSessionItems(
               items: items,
-              ladders: playable,
+              skills: playable,
               steps: steps,
               learntMovementIds: learnt),
       },
       movementsById: stored.movementsById,
-      laddersById: playable,
-      ladderSteps: steps,
+      skillsById: playable,
+      skillSteps: steps,
     );
   }
 
   static DomainSnapshot _withoutDynamicSessions(DomainSnapshot stored) {
     bool needsFeature(List<TrainingItem> items) =>
-        items.any((i) => i.isLearn || i.isLadderSet);
+        items.any((i) => i.isLearn || i.isSkillSet);
     final hidden = {
       for (final MapEntry(key: id, value: items)
           in stored.itemsBySessionId.entries)

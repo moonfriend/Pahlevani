@@ -15,7 +15,7 @@ import 'package:pahlevani/domain/usecases/audio_catalog/resolve_audio_track.dart
 /// of them, since the player picks among those at random). Files already on
 /// the device are filtered out later by the downloader, not here.
 ///
-/// [upcoming]: exercises the session changes to soon (a ladder's next level),
+/// [upcoming]: exercises the session changes to soon (a skill's next level),
 /// so moving up doesn't ask for a download in the gym.
 DownloadPlan buildSessionDownloadPlan({
   required List<ItemDetail> items,

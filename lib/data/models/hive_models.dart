@@ -309,7 +309,7 @@ class HiveTrainingSessionItem extends HiveObject {
   @HiveField(5)
   final String? kind;
   @HiveField(6)
-  final int? progressionId;
+  final int? skillId;
 
   /// The item's id in the database (migration 0057); null for a session
   /// that only exists on this phone.
@@ -323,7 +323,7 @@ class HiveTrainingSessionItem extends HiveObject {
     required this.repsToDo,
     this.isTracked = false,
     this.kind,
-    this.progressionId,
+    this.skillId,
     this.rowId,
   });
 
@@ -335,7 +335,7 @@ class HiveTrainingSessionItem extends HiveObject {
         repsToDo: json['reps_to_do'] as int,
         isTracked: json['is_tracked'] as bool? ?? false,
         kind: json['kind'] as String?,
-        progressionId: (json['progression_id'] as num?)?.toInt(),
+        skillId: (json['skill_id'] as num?)?.toInt(),
         rowId: (json['id'] as num?)?.toInt(),
       );
 
@@ -347,7 +347,7 @@ class HiveTrainingSessionItem extends HiveObject {
         prescription: RepsPresc(repsToDo),
         isTracked: isTracked,
         kind: TrainingItemKind.parse(kind),
-        progressionId: progressionId,
+        skillId: skillId,
       );
 
   Map<String, dynamic> toJson() => {
@@ -358,7 +358,7 @@ class HiveTrainingSessionItem extends HiveObject {
         'reps_to_do': repsToDo,
         'is_tracked': isTracked,
         if (kind != null) 'kind': kind,
-        if (progressionId != null) 'progression_id': progressionId,
+        if (skillId != null) 'skill_id': skillId,
       };
 }
 

@@ -2,18 +2,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pahlevani/domain/entities/progression/progression.dart';
-import 'package:pahlevani/domain/usecases/progression/next_targets.dart';
+import 'package:pahlevani/domain/entities/skill/skill.dart';
+import 'package:pahlevani/domain/usecases/skill/next_targets.dart';
 
 void main() {
   final cases =
-      jsonDecode(File('test/fixtures/ladder_cases.json').readAsStringSync())
+      jsonDecode(File('test/fixtures/skill_cases.json').readAsStringSync())
           as Map;
 
   group('levelSessions (examples shared with admin)', () {
     for (final c in (cases['level_sessions'] as List).cast<Map>()) {
       test(c['name'] as String, () {
-        final level = ProgressionLevel(
+        final level = SkillLevel(
           id: 1,
           movementId: 1,
           standards: _lists(c['standards']),
@@ -24,7 +24,7 @@ void main() {
     }
   });
 
-  const level = ProgressionLevel(id: 1, movementId: 1, standards: [
+  const level = SkillLevel(id: 1, movementId: 1, standards: [
     [30, 30],
     [50, 50],
     [50, 50, 50],

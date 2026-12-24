@@ -2,23 +2,23 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/kashi/kashi_palette.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
-import '../../../domain/entities/progression/ladder_progress.dart';
+import '../../../domain/entities/skill/skill_progress.dart';
 
 /// "On your way to: full push-up", a stack that fills up standard by
 /// standard, and how many sessions remain to the next one.
 ///
 /// A simple first version; the designed graphic replaces it later. A lajvard
 /// scene in both themes, so it fits the Complete screen and the preview.
-class LadderProgressCard extends StatelessWidget {
-  const LadderProgressCard({super.key, required this.progress});
+class SkillProgressCard extends StatelessWidget {
+  const SkillProgressCard({super.key, required this.progress});
 
-  final LadderProgress progress;
+  final SkillProgress progress;
 
   String get _next => switch (progress) {
-        LadderProgress(goalReached: true) => 'You reached your goal.',
-        LadderProgress(sessionsToNextStandard: 1) =>
+        SkillProgress(goalReached: true) => 'You reached your goal.',
+        SkillProgress(sessionsToNextStandard: 1) =>
           '1 more session to the next standard',
-        LadderProgress(:final sessionsToNextStandard) =>
+        SkillProgress(:final sessionsToNextStandard) =>
           '$sessionsToNextStandard more sessions to the next standard',
       };
 

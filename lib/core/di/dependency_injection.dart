@@ -62,11 +62,11 @@ import '../../domain/repositories/onboarding_repository.dart';
 import '../../presentation/bloc/announcement/announcement_cubit.dart';
 import '../../domain/repositories/tracking/training_history_repository.dart';
 import '../../domain/repositories/training_session_repository.dart';
-import '../../data/datasources/progression/progression_remote_datasource.dart';
+import '../../data/datasources/skill/skill_remote_datasource.dart';
 import '../../data/repositories_impl/dynamic_session_repository.dart';
-import '../../data/repositories_impl/progression_repository_impl.dart';
+import '../../data/repositories_impl/skill_repository_impl.dart';
 import '../../data/repositories_impl/session_run_repository_impl.dart';
-import '../../domain/repositories/progression_repository.dart';
+import '../../domain/repositories/skill_repository.dart';
 import '../../domain/repositories/session_run_repository.dart';
 import '../../domain/repositories/version_gate_repository.dart';
 import '../../domain/services/audio_player_service.dart';
@@ -112,15 +112,14 @@ class DependencyInjection {
     getIt.registerLazySingleton<TrainingSessionLocalDatabase>(
         () => TrainingSessionLocalDatabase());
 
-    // Progression ladders and finished workouts (migrations 0055/0056).
-    getIt.registerLazySingleton<ProgressionRemoteDataSource>(
-        () => ProgressionRemoteDataSourceImpl());
-    getIt.registerLazySingleton<ProgressionRepository>(() =>
-        ProgressionRepositoryImpl(
-            remote: getIt<ProgressionRemoteDataSource>()));
+    // Skills and finished workouts (migrations 0055/0056).
+    getIt.registerLazySingleton<SkillRemoteDataSource>(
+        () => SkillRemoteDataSourceImpl());
+    getIt.registerLazySingleton<SkillRepository>(
+        () => SkillRepositoryImpl(remote: getIt<SkillRemoteDataSource>()));
     getIt.registerLazySingleton<SessionRunRepository>(
       () => SessionRunRepositoryImpl(
-        remote: getIt<ProgressionRemoteDataSource>(),
+        remote: getIt<SkillRemoteDataSource>(),
         auth: getIt<AuthRepository>(),
       ),
     );
@@ -133,7 +132,7 @@ class DependencyInjection {
           localDatabase: getIt<TrainingSessionLocalDatabase>(),
           authRepository: getIt<AuthRepository>(),
         ),
-        ladders: getIt<ProgressionRepository>(),
+        skills: getIt<SkillRepository>(),
         runs: getIt<SessionRunRepository>(),
         learnt: getIt<LearntMovementsRepository>(),
       ),

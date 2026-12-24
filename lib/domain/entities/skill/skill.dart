@@ -1,8 +1,8 @@
 import 'package:equatable/equatable.dart';
 
-/// A trainer's ladder towards a goal: levels, one exercise each.
-class Progression extends Equatable {
-  const Progression({
+/// A trainer's skill towards a goal: levels, one exercise each.
+class Skill extends Equatable {
+  const Skill({
     required this.id,
     required this.name,
     required this.goal,
@@ -16,15 +16,15 @@ class Progression extends Equatable {
   final String goal;
 
   /// In order, first to last.
-  final List<ProgressionLevel> levels;
+  final List<SkillLevel> levels;
 
   @override
   List<Object?> get props => [id, name, goal, levels];
 }
 
-/// One exercise of a ladder and the standards to reach with it.
-class ProgressionLevel extends Equatable {
-  const ProgressionLevel({
+/// One exercise of a skill and the standards to reach with it.
+class SkillLevel extends Equatable {
+  const SkillLevel({
     required this.id,
     required this.movementId,
     required this.standards,
@@ -59,9 +59,9 @@ class ProgressionLevel extends Equatable {
       ];
 }
 
-/// Where someone stands on a ladder: the session they do next.
-class LadderStep extends Equatable {
-  const LadderStep({
+/// Where someone stands on a skill: the session they do next.
+class SkillStep extends Equatable {
+  const SkillStep({
     required this.levelIndex,
     required this.targets,
     this.goalReached = false,

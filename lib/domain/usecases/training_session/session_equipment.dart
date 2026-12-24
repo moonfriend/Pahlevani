@@ -1,7 +1,7 @@
 import 'package:pahlevani/domain/entities/training_session/movement.dart';
 import 'package:pahlevani/domain/entities/training_session/training_item.dart';
 
-/// What a session needs, worked out from the moves it plays today (a ladder
+/// What a session needs, worked out from the moves it plays today (a skill
 /// may change them), each once and by name. Watching a Learn video needs
 /// nothing.
 List<String> sessionEquipment(

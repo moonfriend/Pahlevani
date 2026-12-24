@@ -1,9 +1,9 @@
 import unittest
 
-from progression_admin import Ladder, Level
+from skill_admin import Skill, Level
 from session_items import (
     insert_items,
-    missing_ladder_sets,
+    missing_skill_sets,
     move_item,
     movement_labels,
     new_learn,
@@ -11,7 +11,7 @@ from session_items import (
     remove_item,
 )
 
-LADDER = Ladder(id=7, name="First push-up", goal="g", levels=(
+LADDER = Skill(id=7, name="First push-up", goal="g", levels=(
     Level(movement_id=1, standards=((30, 30), (50, 50, 50))), Level(movement_id=2, standards=((10,),))))
 
 
@@ -37,18 +37,18 @@ class NewItems(unittest.TestCase):
     def test_each_kind_says_what_it_is(self) -> None:
         plain, learn = new_movement(5, 20), new_learn(5)
         self.assertEqual((plain["kind"], plain["reps_to_do"], plain["is_tracked"]), ("exercise", 20, False))
-        self.assertEqual((learn["kind"], learn["progression_id"]), ("learn", None))
+        self.assertEqual((learn["kind"], learn["skill_id"]), ("learn", None))
         self.assertNotEqual(plain["uid"], learn["uid"])
 
-    def test_a_ladder_adds_all_its_sets_at_once(self) -> None:
-        sets = missing_ladder_sets(LADDER, [])
-        self.assertEqual([(s["progression_id"], s["movement_id"], s["reps_to_do"]) for s in sets], [(7, 1, 30)] * 3)
+    def test_a_skill_adds_all_its_sets_at_once(self) -> None:
+        sets = missing_skill_sets(LADDER, [])
+        self.assertEqual([(s["skill_id"], s["movement_id"], s["reps_to_do"]) for s in sets], [(7, 1, 30)] * 3)
         self.assertEqual(len({s["uid"] for s in sets}), 3)
 
     def test_and_only_those_the_session_lacks(self) -> None:
-        sets = missing_ladder_sets(LADDER, [])
-        self.assertEqual(len(missing_ladder_sets(LADDER, sets[:1])), 2)
-        self.assertEqual(missing_ladder_sets(LADDER, sets), [])
+        sets = missing_skill_sets(LADDER, [])
+        self.assertEqual(len(missing_skill_sets(LADDER, sets[:1])), 2)
+        self.assertEqual(missing_skill_sets(LADDER, sets), [])
 
 
 class Order(unittest.TestCase):
