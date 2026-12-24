@@ -17,35 +17,26 @@ import '../../usage/usage_scope.dart';
 ///
 /// [target] and [minutes] are session details: the reps of a counted move
 /// and its estimated length; the Library has neither. [hint] is the line
-/// above the card (a session's [learnFirstHint]). [versions]: the easier and
-/// harder ones to step through, [movement] among them (see `libraryVersions`).
+/// above the card (a session's [learnFirstHint]).
 Future<void> openMoveCard(BuildContext context, Movement movement,
-    {required CardSource from,
-    int? target,
-    int? minutes,
-    String? hint,
-    List<Movement> versions = const []}) async {
+    {required CardSource from, int? target, int? minutes, String? hint}) async {
   context.usage.track(LearningCardOpened(movementId: movement.id, from: from));
   final downloads = getIt<DownloadRepository>();
-  Future<LearningMove> resolve(Movement m) async {
-    final (media, followAlongReady) =
-        await ResolveMoveMedia(downloads)(m.media, useRemoteMedia: kIsWeb);
-    return LearningMove.fromMovement(
-      m,
+  final (media, followAlongReady) =
+      await ResolveMoveMedia(downloads)(movement.media, useRemoteMedia: kIsWeb);
+  final learningVideo = await ResolveLearningVideo(downloads)(movement.videoUrl,
+      useRemoteMedia: kIsWeb);
+  if (!context.mounted) return;
+  await showLearningCard(
+    context,
+    LearningMove.fromMovement(
+      movement,
       media: media,
-      learningVideoSrc: await ResolveLearningVideo(downloads)(m.videoUrl,
-          useRemoteMedia: kIsWeb),
+      learningVideoSrc: learningVideo,
       followAlongReady: followAlongReady,
       target: target,
       minutes: minutes,
-    );
-  }
-
-  final move = await resolve(movement);
-  final all = await Future.wait([
-    for (final v in versions)
-      v.id == movement.id ? Future.value(move) : resolve(v)
-  ]);
-  if (!context.mounted) return;
-  await showLearningCard(context, move, versions: all, hint: hint);
+    ),
+    hint: hint,
+  );
 }

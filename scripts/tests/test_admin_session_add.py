@@ -30,7 +30,7 @@ def _script() -> None:
         admin,
         load_ladder_rows=lambda: [ladder],
         points_at_movements=lambda: True,
-        load_family_rows=lambda: None,
+        load_equipment_rows=lambda: None,
         load_movements=lambda: movements,
         load_movement_info=lambda: {1: {"video_url": "https://example.com/v.mp4"}},
         load_movement_audio_tracks=lambda: pd.DataFrame(

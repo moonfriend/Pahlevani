@@ -15,7 +15,6 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from movement_details import Family
 from progression_admin import KIND_EXERCISE, KIND_LEARN, Ladder
 
 Item = dict[str, Any]
@@ -23,19 +22,10 @@ Item = dict[str, Any]
 AT_START = "start"
 
 
-def movement_labels(rows: Iterable[Mapping[str, Any]], families: Iterable[Family] = ()) -> dict[int, str]:
-    """Movement id → text to search it by, sorted by name. A family stays
-    together, easiest first, and its name finds all its moves. Movements with
-    the same name also show their id."""
-    place = {m: (f, i) for f in families for i, m in enumerate(f.movement_ids, start=1)}
-
-    def order(row: Mapping[str, Any]) -> tuple[str, int, int, int]:
-        if row["id"] in place:
-            family, number = place[row["id"]]
-            return family.name.casefold(), family.id, number, row["id"]
-        return str(row["name"]).casefold(), 0, 0, row["id"]
-
-    ordered = sorted(rows, key=order)
+def movement_labels(rows: Iterable[Mapping[str, Any]]) -> dict[int, str]:
+    """Movement id → text to search it by, sorted by name. Movements with the
+    same name also show their id."""
+    ordered = sorted(rows, key=lambda r: (str(r["name"]).casefold(), r["id"]))
     per_name = Counter(str(r["name"]).casefold() for r in ordered)
     labels = {}
     for row in ordered:
@@ -44,9 +34,6 @@ def movement_labels(rows: Iterable[Mapping[str, Any]], families: Iterable[Family
             label += f" · {row['title_fa']}"
         if per_name[str(row["name"]).casefold()] > 1:
             label += f" (id {row['id']})"
-        if row["id"] in place:
-            family, number = place[row["id"]]
-            label += f" — {family.name} {number}/{len(family.movement_ids)}"
         labels[int(row["id"])] = label
     return labels
 

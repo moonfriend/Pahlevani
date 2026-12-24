@@ -12,7 +12,6 @@ Movement mapMovement(
   MovementRow r, {
   MovementInfoRow? info,
   List<String> equipment = const [],
-  FamilyPlace? family,
 }) =>
     Movement(
       id: r.id,
@@ -25,7 +24,6 @@ Movement mapMovement(
       variations: info?.variations ?? const [],
       movementTypeId: r.typeId,
       equipment: equipment,
-      family: family,
       media: MovementMedia(
         type: r.mediaType,
         src: r.mediaSrc,

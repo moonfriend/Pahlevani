@@ -97,16 +97,13 @@ class HiveMovementAdapter extends TypeAdapter<HiveMovement> {
       steps: (fields[20] as List?)?.cast<String>(),
       variationsJson: fields[21] as String?,
       equipment: (fields[22] as List?)?.cast<String>(),
-      familyId: fields[23] as int?,
-      familyPosition: fields[24] as int?,
-      isFamilyMain: fields[25] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, HiveMovement obj) {
     writer
-      ..writeByte(19)
+      ..writeByte(16)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -138,13 +135,7 @@ class HiveMovementAdapter extends TypeAdapter<HiveMovement> {
       ..writeByte(21)
       ..write(obj.variationsJson)
       ..writeByte(22)
-      ..write(obj.equipment)
-      ..writeByte(23)
-      ..write(obj.familyId)
-      ..writeByte(24)
-      ..write(obj.familyPosition)
-      ..writeByte(25)
-      ..write(obj.isFamilyMain);
+      ..write(obj.equipment);
   }
 
   @override

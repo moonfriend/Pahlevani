@@ -67,7 +67,6 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
       final movementMaps = await remoteDataSource.fetchMovementTable();
       final movementInfoMaps = await remoteDataSource.fetchMovementInfoTable();
       final equipmentMaps = await remoteDataSource.fetchEquipment();
-      final familyMaps = await remoteDataSource.fetchMovementFamilies();
 
       final snap = buildDomainSnapshot(
         sessionRows:
@@ -78,7 +77,6 @@ class TrainingSessionRepositoryImpl implements TrainingSessionRepository {
         movementInfoRows:
             movementInfoMaps.map((e) => MovementInfoRow.fromJson(e)).toList(),
         equipmentRows: equipmentMaps,
-        familyRows: familyMaps,
       );
 
       // Cache to Hive — movement data denormalized in by buildDomainSnapshot.

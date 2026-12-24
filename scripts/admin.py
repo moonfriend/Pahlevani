@@ -35,7 +35,7 @@ import streamlit as st
 from botocore.config import Config as BotoConfig
 from mutagen.mp3 import MP3
 from learning_video import encode_learning_video, learning_video_key
-from movement_details import Family, equipment_by_movement
+from movement_details import equipment_by_movement
 from movement_details_ui import Catalogue, reload_fields, render_details
 from session_items import movement_labels
 from session_items_ui import Catalog, render_add_form, render_items
@@ -207,26 +207,16 @@ def load_ladder_rows() -> list[dict]:
             .select("*, progression_level(*)").order("id").execute().data)
 
 @st.cache_data(ttl=60)
-def load_family_rows() -> list[dict] | None:
-    """Movement families with their members; None if migration 0059 isn't
-    applied on this database."""
+def load_equipment_rows() -> list[dict] | None:
+    """Equipment with the movements that need it; None if migration 0059
+    isn't applied on this database."""
     try:
-        return (get_client().table("movement_family")
-                .select("*, movement_family_member!movement_family_member_family_id_fkey(*)")
-                .order("name").execute().data)
+        return (get_client().table("equipment")
+                .select("*, movement_equipment(movement_id)").order("name").execute().data)
     except APIError as exc:
         if exc.code in ("42P01", "PGRST205"):  # table missing
             return None
         raise
-
-def load_families() -> list[Family]:
-    return [Family.from_row(row) for row in load_family_rows() or []]
-
-@st.cache_data(ttl=60)
-def load_equipment_rows() -> list[dict]:
-    """Equipment with the movements that need it (migration 0059)."""
-    return (get_client().table("equipment")
-            .select("*, movement_equipment(movement_id)").order("name").execute().data)
 
 def load_assigned_people(session_id: int) -> set[str]:
     """User ids a personal session is assigned to (migration 0014)."""
@@ -426,7 +416,6 @@ def bust_cache():
     load_movement_audio_tracks.clear()
     load_path_nodes.clear()
     load_ladder_rows.clear()
-    load_family_rows.clear()
     load_equipment_rows.clear()
     load_movement_info.clear()
     load_path_node_items.clear()
@@ -711,13 +700,11 @@ def save_rows(table: str, patches: list[dict]) -> int:
 # nature — video encoding state, the info-page form, etc. all key off one id).
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _movement_catalogue(movements: pd.DataFrame) -> Catalogue:
-    rows = load_equipment_rows()
+def _movement_catalogue(movements: pd.DataFrame, equipment_rows: list[dict]) -> Catalogue:
     return Catalogue(
         names={int(r["id"]): str(r["name"]) for _, r in movements.iterrows()},
-        families=load_families(),
-        equipment=[r["name"] for r in rows],
-        needs=equipment_by_movement(rows),
+        equipment=[r["name"] for r in equipment_rows],
+        needs=equipment_by_movement(equipment_rows),
     )
 
 
@@ -1189,7 +1176,7 @@ def _render_movement_info_section(movement_id: int) -> None:
         )
         st.caption(
             "Old variation notes. The app doesn't show them. Easier and harder "
-            "versions are now movements of one family, each with its own video."
+            "versions are now movements of their own, each with its own video."
         )
         variation_rows = st.data_editor(
             pd.DataFrame(
@@ -1255,10 +1242,11 @@ def tab_movements():
 
     df = load_movements()
     catalogue = None
-    if load_family_rows() is None:
+    equipment_rows = load_equipment_rows()
+    if equipment_rows is None:
         st.info("Adding movements and editing their details needs migrations 0057 and 0059 on this database.")
     else:
-        catalogue = _movement_catalogue(df)
+        catalogue = _movement_catalogue(df, equipment_rows)
         with st.expander("＋ Add a movement"):
             render_details(None, "", catalogue, _save_movement)
     if df.empty:
@@ -1266,18 +1254,14 @@ def tab_movements():
         return
 
     if catalogue:
-        place = {m: f"{f.name} {i}/{len(f.movement_ids)}" + (" ⭐" if m == f.main_movement_id else "")
-                 for f in catalogue.families for i, m in enumerate(f.movement_ids, start=1)}
-        df = df.assign(family=df["id"].map(lambda m: place.get(m, "")),
-                       equipment=df["id"].map(lambda m: ", ".join(catalogue.needs.get(m, ()))))
-    show = [c for c in ["id", "name", "title_fa", "family", "equipment", "media_type"] if c in df.columns]
+        df = df.assign(equipment=df["id"].map(lambda m: ", ".join(catalogue.needs.get(m, ()))))
+    show = [c for c in ["id", "name", "title_fa", "equipment", "media_type"] if c in df.columns]
     event = st.dataframe(
         df[show],
         column_config={
             "id":         st.column_config.NumberColumn("ID", width=55),
             "name":       st.column_config.TextColumn("Name", width=190),
             "title_fa":   st.column_config.TextColumn("Farsi title", width=190),
-            "family":     st.column_config.TextColumn("Family", width=150),
             "equipment":  st.column_config.TextColumn("Equipment", width=130),
             "media_type": st.column_config.TextColumn("Media", width=90),
         },
@@ -1325,7 +1309,7 @@ def tab_movements():
         st.warning(
             f"⚠️ Delete {len(ids_to_delete)} movement(s) ({names})? This "
             "cannot be undone, and will fail for any movement still "
-            "used by a session, ladder or workout, or the main move of a family with other versions."
+            "used by a session, ladder or workout."
         )
         confirm_delete = st.checkbox(
             f"I understand this permanently deletes {len(ids_to_delete)} movement(s)",
@@ -1531,7 +1515,7 @@ def tab_sessions():
 
     ladders = load_ladders()
     catalog = Catalog(
-        movements=movement_labels(movements.to_dict("records"), load_families()),
+        movements=movement_labels(movements.to_dict("records")),
         names=movement_names,
         default_reps=lambda m: recording_reps_of(recording_of(m)) or 1,
         learnable=frozenset(filter(has_learning_video, movement_names)),
@@ -1559,8 +1543,8 @@ def tab_sessions():
         label = f"{total // 60}m {total % 60}s" if all_known else f"~{total // 60}m (some durations unknown)"
         st.metric("Estimated session length", label)
 
-    if load_family_rows() is not None:
-        needs = equipment_by_movement(load_equipment_rows())
+    if (equipment_rows := load_equipment_rows()) is not None:
+        needs = equipment_by_movement(equipment_rows)
         needed = {e for i in items if i.get("kind") != KIND_LEARN for e in needs.get(i["movement_id"], ())}
         st.caption(f"Equipment, from its movements: {', '.join(sorted(needed)) or 'none'}")
 
@@ -1714,7 +1698,7 @@ def tab_ladders():
     if movements.empty:
         st.warning("No movements in the database yet.")
         return
-    movement_names = movement_labels(movements.to_dict("records"), load_families())
+    movement_names = movement_labels(movements.to_dict("records"))
     type_ids = {int(r["id"]): r.get("type_id") for _, r in movements.iterrows()}
     recording_for_type = default_recording_lookup()
 

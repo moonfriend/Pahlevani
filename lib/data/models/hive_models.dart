@@ -206,19 +206,9 @@ class HiveMovement extends HiveObject {
   @HiveField(21)
   final String? variationsJson;
 
-  // Equipment and family (migration 0059). Nullable: boxes written before
-  // read as "none".
+  // Migration 0059. Nullable: boxes written before read as "none".
   @HiveField(22)
   final List<String>? equipment;
-
-  @HiveField(23)
-  final int? familyId;
-
-  @HiveField(24)
-  final int? familyPosition;
-
-  @HiveField(25)
-  final bool? isFamilyMain;
 
   HiveMovement({
     required this.id,
@@ -237,9 +227,6 @@ class HiveMovement extends HiveObject {
     this.steps,
     this.variationsJson,
     this.equipment,
-    this.familyId,
-    this.familyPosition,
-    this.isFamilyMain,
   });
 
   // audioFileUrl/durationSeconds/audioAnchorMs are deliberately not cached
@@ -261,9 +248,6 @@ class HiveMovement extends HiveObject {
         cues: e.cues,
         steps: e.steps,
         equipment: e.equipment,
-        familyId: e.family?.id,
-        familyPosition: e.family?.position,
-        isFamilyMain: e.family?.isMain,
         variationsJson: e.variations.isEmpty
             ? null
             : jsonEncode([
@@ -284,12 +268,6 @@ class HiveMovement extends HiveObject {
         steps: steps ?? const [],
         variations: _decodeVariations(variationsJson),
         equipment: equipment ?? const [],
-        family: familyId == null
-            ? null
-            : FamilyPlace(
-                id: familyId!,
-                position: familyPosition ?? 0,
-                isMain: isFamilyMain ?? false),
         media: MovementMedia(
           type: mediaType ?? 'none',
           src: mediaSrc,

@@ -37,43 +37,4 @@ void main() {
     ]);
     expect(moves.map((e) => e.name), ['Meel', 'Vorod', 'Anjam', 'Charkh']);
   });
-
-  group('a family', () {
-    Movement version(int id, String name, int position,
-            {bool isMain = false, String? description = 'How'}) =>
-        Movement(
-            id: id,
-            name: name,
-            description: description,
-            family: FamilyPlace(id: 1, position: position, isMain: isMain));
-    final hard = version(3, 'One-arm push-up', 3);
-    final main = version(2, 'Push-up', 2, isMain: true);
-    final easy = version(1, 'Wall push-up', 1);
-
-    test('is one card, its main move, with the versions easiest first', () {
-      final all = [hard, _ex(9, 'Squat'), main, easy];
-      expect(libraryMoves(all).map((m) => m.id), [2, 9]);
-      expect(libraryVersions(all), {
-        2: [easy, main, hard]
-      });
-    });
-
-    test('without content for the main move, the easiest version stands in',
-        () {
-      final all = [
-        hard,
-        version(2, 'Push-up', 2, isMain: true, description: null),
-        easy
-      ];
-      expect(libraryMoves(all).map((m) => m.id), [1]);
-      expect(libraryVersions(all), {
-        1: [easy, hard]
-      });
-    });
-
-    test('with one version to learn is an ordinary card', () {
-      expect(libraryMoves([main]).map((m) => m.id), [2]);
-      expect(libraryVersions([main]), isEmpty);
-    });
-  });
 }

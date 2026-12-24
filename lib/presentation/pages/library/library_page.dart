@@ -29,7 +29,6 @@ class LibraryPage extends StatelessWidget {
   const LibraryPage({
     super.key,
     required this.moves,
-    this.versions = const {},
     this.sessions = const [],
     this.onOpenSession,
     this.onSessionMenu,
@@ -38,10 +37,6 @@ class LibraryPage extends StatelessWidget {
 
   /// The moves to list (see `libraryMoves`).
   final List<Movement> moves;
-
-  /// The easier and harder versions behind a move's card, by its id (see
-  /// `libraryVersions`).
-  final Map<int, List<Movement>> versions;
 
   /// Every session the user can see, including those not on Home; listed
   /// Home's first (in their slot order), then the rest by title.
@@ -142,7 +137,6 @@ class LibraryPage extends StatelessWidget {
                       itemCount: moves.length,
                       itemBuilder: (context, i) => _MoveTile(
                           move: moves[i],
-                          versions: versions[moves[i].id] ?? const [],
                           position: i,
                           thumbHeight: thumb,
                           // The star window spans the thumbnail's width (the
@@ -206,13 +200,11 @@ class LibraryPage extends StatelessWidget {
 class _MoveTile extends StatelessWidget {
   const _MoveTile(
       {required this.move,
-      required this.versions,
       required this.position,
       required this.thumbHeight,
       required this.starSize});
 
   final Movement move;
-  final List<Movement> versions;
   final int position;
 
   /// 108 on phones, taller on wider tiles.
@@ -228,8 +220,7 @@ class _MoveTile extends StatelessWidget {
         onTap: () {
           context.usage.track(
               LibraryMoveOpened(movementId: move.id, position: position));
-          openMoveCard(context, move,
-              from: CardSource.library, versions: versions);
+          openMoveCard(context, move, from: CardSource.library);
         },
         child: Padding(
           padding: const EdgeInsets.all(10),
@@ -256,12 +247,6 @@ class _MoveTile extends StatelessWidget {
                         ),
                         if (!move.hasLearningVideo)
                           const Positioned.fill(child: _VideoComingSoon()),
-                        if (versions.isNotEmpty)
-                          PositionedDirectional(
-                            start: 0,
-                            bottom: 0,
-                            child: _VersionsTag(count: versions.length),
-                          ),
                       ],
                     ),
                   ),
@@ -295,24 +280,6 @@ class _MoveTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// "3 VERSIONS" on the card of a family.
-class _VersionsTag extends StatelessWidget {
-  const _VersionsTag({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: const Color(0xCC0B1638),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Text('$count VERSIONS',
-              style: KashiTextStyles.label
-                  .copyWith(fontSize: 10, color: Colors.white)),
-        ),
-      );
 }
 
 /// The thumbnail of a move without a learning video: a see-through layer

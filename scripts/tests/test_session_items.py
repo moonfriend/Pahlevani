@@ -1,6 +1,5 @@
 import unittest
 
-from movement_details import Family
 from progression_admin import Ladder, Level
 from session_items import (
     insert_items,
@@ -32,13 +31,6 @@ class Labels(unittest.TestCase):
             {"id": 80, "name": "Mile Aram", "title_fa": float("nan")}])
         self.assertEqual(labels, {59: "Mile Aram (id 59)", 80: "Mile Aram (id 80)", 3: "Shena · شنا"})
         self.assertEqual(list(labels), [59, 80, 3])  # by name
-
-
-    def test_a_family_is_found_by_its_name_and_goes_from_easy_to_hard(self) -> None:
-        family = Family(id=1, name="Push-up", movement_ids=(9, 2), main_movement_id=2)
-        labels = movement_labels([{"id": 2, "name": "Shena"}, {"id": 5, "name": "Meel"}, {"id": 9, "name": "Wall"}],
-                                 [family])
-        self.assertEqual(list(labels.values()), ["Meel", "Wall — Push-up 1/2", "Shena — Push-up 2/2"])
 
 
 class NewItems(unittest.TestCase):

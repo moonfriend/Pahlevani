@@ -206,11 +206,9 @@ class TrainingSessionCubit extends Cubit<TrainingSessionState> {
   DownloadStatus downloadStatusOf(int sessionId) =>
       _currentDownloadStatus[sessionId] ?? DownloadStatus.notDownloaded;
 
-  /// The Library's cards, and the versions behind those that are a family.
+  /// The Library's moves: every loaded move once, sorted by name.
   List<Movement> get libraryMoves =>
       catalogue.libraryMoves(_currentTSSnapshot.movementsById.values);
-  Map<int, List<Movement>> get libraryVersions =>
-      catalogue.libraryVersions(_currentTSSnapshot.movementsById.values);
 
   /// Estimated play seconds of one session move with the athlete's
   /// Morshed, or null when unknown (exercise missing, or no recording).

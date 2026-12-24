@@ -52,8 +52,7 @@ final _menus = <TrainingSession>[];
 Future<void> _pump(WidgetTester tester,
     {Size size = const Size(360, 740),
     ThemeData? theme,
-    List<Movement> moves = _moves,
-    Map<int, List<Movement>> versions = const {}}) async {
+    List<Movement> moves = _moves}) async {
   _opened.clear();
   _menus.clear();
   // tester.view, so MediaQuery (and the layout) see this size.
@@ -64,7 +63,6 @@ Future<void> _pump(WidgetTester tester,
     theme: theme ?? PahlevaniTheme.light(),
     home: LibraryPage(
       moves: moves,
-      versions: versions,
       sessions: _sessions,
       onOpenSession: _opened.add,
       onSessionMenu: _menus.add,
@@ -214,33 +212,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets(
-      'a family is one card that steps through its versions, each with its '
-      'own text and Learnt switch', (tester) async {
-    final learnt = FakeLearntMovementsRepository(learntIds: {1});
-    getIt.unregister<LearntMovementsRepository>();
-    getIt.registerSingleton<LearntMovementsRepository>(learnt);
-    const wall =
-        Movement(id: 1, name: 'Wall push-up', description: 'At the wall.');
-    const push = Movement(id: 2, name: 'Push-up', description: 'On the floor.');
-    await _pump(tester, moves: [
-      push
-    ], versions: {
-      2: [wall, push]
-    });
-    expect(find.text('2 VERSIONS'), findsOneWidget);
-
-    await tester.tap(find.text('Push-up'));
-    await tester.pumpAndSettle();
-    expect(find.text('On the floor.'), findsOneWidget);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-
-    await tester.ensureVisible(find.text('Lighter'));
-    await tester.tap(find.text('Lighter'));
-    await tester.pumpAndSettle();
-    expect(find.text('At the wall.'), findsOneWidget);
-    expect(find.text('On the floor.'), findsNothing);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
-  });
 }

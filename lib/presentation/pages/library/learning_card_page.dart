@@ -145,7 +145,6 @@ class LearningMove {
 Future<bool> showLearningCard(
   BuildContext context,
   LearningMove move, {
-  List<LearningMove> versions = const [],
   String actionLabel = 'Got it',
   String? hint,
 }) async {
@@ -153,7 +152,6 @@ Future<bool> showLearningCard(
     context,
     LearningCardPage(
       move: move,
-      versions: versions,
       actionLabel: actionLabel,
       autoplayVideo: true,
       hint: hint,
@@ -191,7 +189,6 @@ class LearningCardPage extends StatefulWidget {
   const LearningCardPage({
     super.key,
     required this.move,
-    this.versions = const [],
     this.actionLabel = 'Got it',
     this.onAction,
     this.autoplayVideo = false,
@@ -212,12 +209,7 @@ class LearningCardPage extends StatefulWidget {
             key: 'lets_go_coming_soon'),
       );
 
-  /// The move the card opens on.
   final LearningMove move;
-
-  /// Its easier and harder versions, easiest first and [move] among them; the
-  /// card steps through them. Empty for a move without.
-  final List<LearningMove> versions;
   final String actionLabel;
 
   /// Defaults to closing the card with `true`.
@@ -250,7 +242,7 @@ class _LearningCardPageState extends State<LearningCardPage> {
   /// switching videos starts the other one afresh.
   bool _fullscreen = false;
   bool? _landscapePhone;
-  final _videoKeys = <(int?, _CardVideo), GlobalKey>{};
+  final _videoKeys = {for (final v in _CardVideo.values) v: GlobalKey()};
 
   @override
   void initState() {
@@ -307,24 +299,7 @@ class _LearningCardPageState extends State<LearningCardPage> {
   static const _phoneCardMargin =
       EdgeInsets.symmetric(horizontal: 28, vertical: 56);
 
-  late int _version =
-      widget.versions.indexWhere((v) => v.movementId == widget.move.movementId);
-
-  LearningMove get _move =>
-      widget.versions.isEmpty ? widget.move : widget.versions[_version];
-
-  /// Another version is another move: its own video, text and Learnt switch.
-  void _showVersion(int index) {
-    setState(() {
-      _version = index;
-      _showing = _CardVideo.learning;
-      _videoOpen = widget.autoplayVideo && _move.videoSrc != null;
-    });
-    if (_videoOpen) {
-      context.usage.track(LearningCardVideoPlayed(
-          movementId: _movementId, video: CardVideo.learning));
-    }
-  }
+  LearningMove get _move => widget.move;
 
   /// The video playing in the media, if any: the follow-along one once
   /// chosen, else the learning video once opened.
@@ -417,8 +392,7 @@ class _LearningCardPageState extends State<LearningCardPage> {
   /// full screen.
   Widget _video(String src) => Stack(fit: StackFit.expand, children: [
         ExerciseDemoVideoPlayer(
-            key: _videoKeys
-                .putIfAbsent((_move.movementId, _showing), GlobalKey.new),
+            key: _videoKeys[_showing],
             src: src,
             controlsTop: _fullscreen ? 8 : _controlsTop),
         // Beside the speed button (top right, 48px wide).
@@ -467,7 +441,7 @@ class _LearningCardPageState extends State<LearningCardPage> {
   /// Learning mode).
   Widget? get _learntToggle {
     final id = _move.movementId;
-    return id == null ? null : LearntToggle(key: ValueKey(id), movementId: id);
+    return id == null ? null : LearntToggle(movementId: id);
   }
 
   Widget _wideCard(KashiColors colors) {
@@ -693,16 +667,7 @@ class _LearningCardPageState extends State<LearningCardPage> {
             ],
           ),
         ],
-        if (widget.versions.length > 1) ...[
-          const SizedBox(height: 14),
-          KashiVariationSelector(
-            variations: [
-              for (final v in widget.versions) MoveVariation(name: v.name)
-            ],
-            index: _version,
-            onChanged: _showVersion,
-          ),
-        ] else if (_hasVariations) ...[
+        if (_hasVariations) ...[
           const SizedBox(height: 14),
           KashiVariationSelector(
             variations: _move.variations,

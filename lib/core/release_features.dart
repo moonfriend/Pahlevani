@@ -6,8 +6,8 @@ abstract final class ReleaseFeatures {
   /// The Progress tab (shamseh, calendar, counted moves).
   static const progressTab = false;
 
-  /// The old text variations on the learning card. Families replace them
-  /// (versions that are movements of their own); the card shows the session's
+  /// The old text variations on the learning card. Easier and harder
+  /// versions are movements of their own now; the card shows the session's
   /// reps instead.
   static const moveVariations = false;
 

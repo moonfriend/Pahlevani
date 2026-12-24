@@ -197,7 +197,6 @@ Movement _withResolvedAudio(Movement base, MovementAudioTrack track) =>
       steps: base.steps,
       variations: base.variations,
       equipment: base.equipment,
-      family: base.family,
     );
 
 /// The audio fields of one recording, whether a Morshed's curated track or

@@ -8,10 +8,9 @@ abstract class TrainingSessionRemoteDataSource {
   Future<List<Map<String, dynamic>>> fetchMovementTable();
   Future<List<Map<String, dynamic>>> fetchMovementInfoTable();
 
-  /// Equipment with the movements that need it embedded, and families with
-  /// their members embedded (migration 0059); empty on a database without.
+  /// Equipment with the movements that need it embedded (migration 0059);
+  /// empty on a database without.
   Future<List<Map<String, dynamic>>> fetchEquipment();
-  Future<List<Map<String, dynamic>>> fetchMovementFamilies();
 
   /// Trainer-only (RLS: supabase/migrations/0014_session_assignment.sql).
   /// A real remote write — this is what makes an assigned session actually
@@ -93,13 +92,6 @@ class TrainingSessionRemoteDataSourceImpl
   Future<List<Map<String, dynamic>>> fetchEquipment() => _emptyIfMissing(_client
       .from('equipment')
       .select('name, movement_equipment(movement_id)'));
-
-  @override
-  Future<List<Map<String, dynamic>>> fetchMovementFamilies() => _emptyIfMissing(
-      // Two foreign keys link these tables, so the one to follow is named.
-      _client.from('movement_family').select('id, main_movement_id, '
-          'movement_family_member!movement_family_member_family_id_fkey'
-          '(movement_id, position)'));
 
   Future<List<Map<String, dynamic>>> _emptyIfMissing(
       Future<List<Map<String, dynamic>>> rows) async {

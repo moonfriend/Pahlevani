@@ -16,7 +16,7 @@ switches. Flip one to `true` to bring its feature back.
 |---|---|---|
 | `progressTab` | The Progress tab: shamseh, calendar, counted moves | `pages/progress/`, wired in `pages/shell/main_tabs.dart` |
 | `shamseh` | The shamseh on the Complete screen (one tile per session). Release 1 shows today as a starred calendar day instead | `pages/session_flow/complete_page.dart` (`showShamseh`), `widgets/kashi/shamseh.dart` |
-| `moveVariations` | The old text variations on the learning card, replaced by families (docs/decisions/movement_families.md); the card shows the session's reps instead | `pages/library/learning_card_page.dart` (`LearningCardPage.showVariations`) |
+| `moveVariations` | The old text variations on the learning card, replaced by movements of their own (docs/decisions/movement_equipment.md); the card shows the session's reps instead | `pages/library/learning_card_page.dart` (`LearningCardPage.showVariations`) |
 | `repLogging` | The Rep log after each counted move, then the reps on Complete and in history. Counted (tracked) moves still show the rep counter without it | `SessionPlayerCubit` (`repLogging` param), `AudioPlayerPage.repLogging`, `pages/session_flow/rep_log_page.dart`. The first update replaces it with Shena/Meel totals on Complete. |
 | `trainerAssignment` | "Assign to a trainee" in a session's ⋮ menu. **Broken, fix before switching on:** it saves with a clock-based id (milliseconds) that the `int` column `training_session.id` can't hold. The database should hand out the id | `pages/training_session/training_sessions_page.dart`, `TrainingSessionRepositoryImpl.saveOwnedSession` |
 
