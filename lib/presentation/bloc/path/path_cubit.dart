@@ -2,20 +2,27 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
+import 'package:pahlevani/core/utils/app_logger.dart';
 import 'package:pahlevani/domain/entities/path/path_detail.dart';
+import 'package:pahlevani/domain/entities/path/path_progress.dart';
 import 'package:pahlevani/domain/repositories/path/path_progress_repository.dart';
 import 'package:pahlevani/domain/repositories/path_repository.dart';
 import 'package:pahlevani/domain/usecases/path/path_node_status.dart';
+import 'package:pahlevani/domain/usecases/path/path_position.dart';
 import 'package:pahlevani/presentation/bloc/path/path_ui_model.dart';
+
+export 'package:pahlevani/presentation/bloc/path/path_ui_model.dart';
 
 part 'path_state.dart';
 
+/// The path and the user's progress on it. Progress lives on the server;
+/// this shows the device's copy first, then the server's.
 class PathCubit extends Cubit<PathState> {
   final PathRepository _pathRepository;
   final PathProgressRepository _progressRepository;
 
   PathDetail? _currentPath;
-  Set<int> _completedItemIds = {};
+  PathProgress _progress = PathProgress.empty;
 
   PathCubit({
     required PathRepository pathRepository,
@@ -24,47 +31,64 @@ class PathCubit extends Cubit<PathState> {
         _progressRepository = progressRepository,
         super(PathInitial());
 
-  /// Loads the cached path (fast, Hive-first) and local progress, then
-  /// syncs from Supabase in the background and re-emits when done.
+  /// Loads the cached path and this device's progress (fast, Hive-first),
+  /// then syncs both from Supabase in the background and re-emits.
   Future<void> initialize() async {
     emit(PathLoading(uiModel: _buildPathUiModel()));
     try {
-      _completedItemIds = await _progressRepository.getCompletedItemIds();
+      _progress = await _progressRepository.getProgress();
       _currentPath = await _pathRepository.getPath();
       emit(PathLoaded(uiModel: _buildPathUiModel()));
     } catch (e) {
       emit(PathError(
           message: 'Failed to load path: $e', uiModel: _buildPathUiModel()));
     }
-
-    unawaited(_pathRepository.syncFromRemote().then((path) {
-      if (isClosed) return;
-      _currentPath = path;
-      emit(PathLoaded(uiModel: _buildPathUiModel()));
-    }).catchError((_) {})); // silent: cached data already shown
+    unawaited(_syncInBackground());
   }
 
-  Future<void> toggleItemCompleted(int itemId) async {
-    final wasCompleted = _completedItemIds.contains(itemId);
-    final nowCompleted = !wasCompleted;
-    await _progressRepository.setItemCompleted(itemId, nowCompleted);
-    _completedItemIds = nowCompleted
-        ? {..._completedItemIds, itemId}
-        : (_completedItemIds.toSet()..remove(itemId));
+  Future<void> _syncInBackground() async {
+    try {
+      _currentPath = await _pathRepository.syncFromRemote();
+    } catch (e) {
+      AppLogger.w('Path content sync failed; showing the cached path: $e');
+    }
+    try {
+      _progress = await _progressRepository.syncFromRemote();
+    } catch (e) {
+      AppLogger.w('Path progress sync failed; showing this device\'s: $e');
+    }
+    if (!isClosed && _currentPath != null) {
+      emit(PathLoaded(uiModel: _buildPathUiModel()));
+    }
+  }
+
+  /// Ticks a video or quote item done, or un-ticks it.
+  Future<void> toggleItemDone(int itemId) async {
+    final newCount = _progress.doneCount(itemId) > 0 ? 0 : 1;
+    await _progressRepository.setDoneCount(itemId, newCount);
+    _progress = _progress.withCount(itemId, newCount);
     if (!isClosed) emit(PathLoaded(uiModel: _buildPathUiModel()));
+  }
+
+  /// Re-reads progress saved outside this cubit, e.g. a finished session.
+  Future<void> reloadProgress() async {
+    _progress = await _progressRepository.getProgress();
+    if (!isClosed && _currentPath != null) {
+      emit(PathLoaded(uiModel: _buildPathUiModel()));
+    }
   }
 
   PathUiModel _buildPathUiModel() {
     final path = _currentPath;
-    final nodeStatuses = <int, PathNodeStatus>{
-      if (path != null)
-        for (final node in path.nodes)
-          node.id: derivePathNodeStatus(node, _completedItemIds),
-    };
+    if (path == null) return PathUiModel(progress: _progress);
     return PathUiModel(
       path: path,
-      completedItemIds: _completedItemIds,
-      nodeStatuses: nodeStatuses,
+      progress: _progress,
+      nodeStatuses: {
+        for (final node in path.nodes)
+          node.id: derivePathNodeStatus(node, _progress),
+      },
+      currentNodeId: deriveCurrentNode(path, _progress)?.id,
     );
   }
 }

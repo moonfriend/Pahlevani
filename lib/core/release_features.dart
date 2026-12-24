@@ -29,4 +29,9 @@ abstract final class ReleaseFeatures {
   /// session, the database enforces it). Off, the
   /// sessions that use them are hidden.
   static const progression = true;
+
+  /// The Path (7khan) tab: the stops from the admin's Path tab, progress
+  /// saved on the server, finished sessions counted on it. ON for testing
+  /// before the release; no stop is locked yet. Decide before releasing.
+  static const path = true;
 }

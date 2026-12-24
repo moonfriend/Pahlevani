@@ -1,17 +1,17 @@
 import 'package:pahlevani/domain/entities/path/path_node.dart';
+import 'package:pahlevani/domain/entities/path/path_progress.dart';
 
 enum PathNodeStatus { notStarted, inProgress, done }
 
-/// Derived from item completion, not a stored flag — always consistent
-/// (an admin adding a new item to an already-"done" node can't leave it
-/// stuck complete), and exactly what a future "is the previous node done"
-/// gating check would want to read fresh. A node with zero items is
-/// [PathNodeStatus.notStarted], not vacuously done.
-PathNodeStatus derivePathNodeStatus(PathNode node, Set<int> completedItemIds) {
+/// Derived from item progress, not a stored flag — always consistent (an
+/// admin adding a new item to an already-"done" node can't leave it stuck
+/// complete). A node with zero items is [PathNodeStatus.notStarted], not
+/// vacuously done. A session item done fewer times than asked makes its
+/// node [PathNodeStatus.inProgress].
+PathNodeStatus derivePathNodeStatus(PathNode node, PathProgress progress) {
   if (node.items.isEmpty) return PathNodeStatus.notStarted;
-  final completedCount =
-      node.items.where((item) => completedItemIds.contains(item.id)).length;
-  if (completedCount == 0) return PathNodeStatus.notStarted;
-  if (completedCount == node.items.length) return PathNodeStatus.done;
-  return PathNodeStatus.inProgress;
+  final doneCount = node.items.where(progress.isItemDone).length;
+  if (doneCount == node.items.length) return PathNodeStatus.done;
+  final anyStarted = node.items.any((item) => progress.doneCount(item.id) > 0);
+  return anyStarted ? PathNodeStatus.inProgress : PathNodeStatus.notStarted;
 }

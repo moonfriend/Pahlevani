@@ -12,6 +12,9 @@ void _ensureAdapters() {
   Hive.registerAdapter(HivePathItemCompletionAdapter());
 }
 
+const _ali = 'user-ali';
+const _sara = 'user-sara';
+
 void main() {
   late Directory tmpDir;
   late PathProgressLocalDatabase db;
@@ -29,37 +32,55 @@ void main() {
   });
 
   group('PathProgressLocalDatabase', () {
-    test('returns an empty set when nothing is marked done', () async {
-      expect(await db.getCompletedItemIds(), isEmpty);
+    test('returns no counts when nothing is done', () async {
+      expect(await db.getCounts(_ali), isEmpty);
     });
 
-    test('marking an item completed persists it', () async {
-      await db.setCompleted(42, true);
-      expect(await db.getCompletedItemIds(), {42});
-    });
-
-    test('un-marking a completed item removes it — settable, not append-only',
+    test(
+        'a saved count persists and can be changed — settable, not append-only',
         () async {
-      await db.setCompleted(42, true);
-      await db.setCompleted(42, false);
+      await db.setCount(_ali, 42, 1, pending: true);
+      await db.setCount(_ali, 42, 2, pending: true);
 
-      expect(await db.getCompletedItemIds(), isEmpty);
+      expect(await db.getCounts(_ali), {42: 2});
     });
 
-    test('setting the same item completed twice does not duplicate it',
+    test('each user has their own progress on a shared device', () async {
+      await db.setCount(_ali, 42, 1, pending: true);
+
+      expect(await db.getCounts(_sara), isEmpty);
+    });
+
+    test('pending holds only the counts not yet sent to the server', () async {
+      await db.setCount(_ali, 1, 1, pending: true);
+      await db.setCount(_ali, 2, 3, pending: false);
+
+      expect(await db.getPending(_ali), {1: 1});
+
+      await db.markSent(_ali, 1, 1);
+      expect(await db.getPending(_ali), isEmpty);
+      expect(await db.getCounts(_ali), {1: 1, 2: 3});
+    });
+
+    test('markSent leaves a count that changed again in the meantime pending',
         () async {
-      await db.setCompleted(42, true);
-      await db.setCompleted(42, true);
+      await db.setCount(_ali, 1, 1, pending: true);
+      await db.setCount(_ali, 1, 2, pending: true);
 
-      expect(await db.getCompletedItemIds(), {42});
+      await db.markSent(_ali, 1, 1);
+
+      expect(await db.getPending(_ali), {1: 2});
     });
 
-    test('tracks multiple items independently', () async {
-      await db.setCompleted(1, true);
-      await db.setCompleted(2, true);
-      await db.setCompleted(3, false);
+    test('replaceWithServer takes the server counts but keeps unsent ones',
+        () async {
+      await db.setCount(_ali, 1, 1, pending: false);
+      await db.setCount(_ali, 2, 5, pending: true);
 
-      expect(await db.getCompletedItemIds(), {1, 2});
+      await db.replaceWithServer(_ali, {3: 1, 2: 4});
+
+      expect(await db.getCounts(_ali), {2: 5, 3: 1});
+      expect(await db.getPending(_ali), {2: 5});
     });
   });
 }

@@ -1,23 +1,35 @@
+import 'package:pahlevani/domain/entities/path/path_progress.dart';
 import 'package:pahlevani/domain/repositories/path/path_progress_repository.dart';
 
+/// In-memory progress. [serverCounts], when set, is what [syncFromRemote]
+/// returns (progress made on another device); otherwise sync returns the
+/// local counts.
 class FakePathProgressRepository implements PathProgressRepository {
-  // Always a fresh, modifiable copy — a caller passing a `const {}` default
-  // would otherwise hand us an unmodifiable set that throws on the first
-  // setItemCompleted() call.
-  FakePathProgressRepository({Set<int>? completedItemIds})
-      : completedItemIds = Set.of(completedItemIds ?? const {});
+  FakePathProgressRepository({Map<int, int>? counts, this.serverCounts})
+      : counts = Map.of(counts ?? const {});
 
-  Set<int> completedItemIds;
-
-  @override
-  Future<Set<int>> getCompletedItemIds() async => Set.of(completedItemIds);
+  final Map<int, int> counts;
+  Map<int, int>? serverCounts;
+  int syncCallCount = 0;
 
   @override
-  Future<void> setItemCompleted(int itemId, bool completed) async {
-    if (completed) {
-      completedItemIds.add(itemId);
-    } else {
-      completedItemIds.remove(itemId);
+  Future<PathProgress> getProgress() async => PathProgress(counts);
+
+  @override
+  Future<PathProgress> syncFromRemote() async {
+    syncCallCount++;
+    final server = serverCounts;
+    if (server != null) {
+      counts
+        ..clear()
+        ..addAll(server);
     }
+    return PathProgress(counts);
+  }
+
+  @override
+  Future<void> setDoneCount(int itemId, int count) async {
+    counts[itemId] = count;
+    serverCounts?[itemId] = count;
   }
 }

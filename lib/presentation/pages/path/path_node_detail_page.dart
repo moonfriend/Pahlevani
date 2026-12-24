@@ -11,7 +11,8 @@ import 'package:pahlevani/presentation/pages/path/path_video_page.dart';
 import 'package:pahlevani/presentation/pages/session_flow/session_preview_page.dart';
 
 /// One node's ordered checklist — a session (done N times), a video, or a
-/// quote — each with a manual "mark done" toggle.
+/// quote. Sessions count themselves when played to the end; videos and
+/// quotes have a tick box.
 class PathNodeDetailPage extends StatelessWidget {
   const PathNodeDetailPage({super.key, required this.nodeId});
 
@@ -78,8 +79,7 @@ class PathNodeDetailPage extends StatelessWidget {
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (context, index) {
                           final item = node.items[index];
-                          final completed =
-                              uiModel!.completedItemIds.contains(item.id);
+                          final progress = uiModel!.progress;
                           final sessionTitle = item is SessionPathItem
                               ? sessionCubit
                                   .getSessionDetail(item.trainingSessionId)
@@ -89,10 +89,10 @@ class PathNodeDetailPage extends StatelessWidget {
                           return _PathItemRow(
                             item: item,
                             sessionTitle: sessionTitle,
-                            completed: completed,
+                            doneCount: progress.doneCount(item.id),
                             onToggle: () => context
                                 .read<PathCubit>()
-                                .toggleItemCompleted(item.id),
+                                .toggleItemDone(item.id),
                             onTap: switch (item) {
                               SessionPathItem(:final trainingSessionId) => () =>
                                   _openSession(context, trainingSessionId),
@@ -114,14 +114,14 @@ class _PathItemRow extends StatelessWidget {
   const _PathItemRow({
     required this.item,
     this.sessionTitle,
-    required this.completed,
+    required this.doneCount,
     required this.onToggle,
     required this.onTap,
   });
 
   final PathItem item;
   final String? sessionTitle;
-  final bool completed;
+  final int doneCount;
   final VoidCallback onToggle;
   final VoidCallback? onTap;
 
@@ -130,15 +130,16 @@ class _PathItemRow extends StatelessWidget {
     final colors = Theme.of(context).extension<PahlevaniColors>()!;
     final cs = Theme.of(context).colorScheme;
 
+    final done = doneCount >= item.requiredCount;
     final (String title, String? subtitle, IconData icon) = switch (item) {
       SessionPathItem(:final trainingSessionId, :final repeatCount) => (
           '${repeatCount}x ${sessionTitle ?? "Session #$trainingSessionId"}',
-          null,
-          Icons.play_circle_outline_rounded,
+          '${doneCount.clamp(0, item.requiredCount)} of ${item.requiredCount} done',
+          done ? Icons.check_circle_rounded : Icons.play_circle_outline_rounded,
         ),
-      VideoPathItem(:final title, :final url) => (
+      VideoPathItem(:final title) => (
           title ?? 'Video',
-          url,
+          null,
           Icons.smart_display_outlined,
         ),
       QuotePathItem(:final text, :final author) => (
@@ -184,12 +185,15 @@ class _PathItemRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Checkbox(
-              value: completed,
-              onChanged: (_) => onToggle(),
-              activeColor: cs.primary,
-            ),
+            // Sessions are counted by playing them, never ticked by hand.
+            if (item is! SessionPathItem) ...[
+              const SizedBox(width: 8),
+              Checkbox(
+                value: done,
+                onChanged: (_) => onToggle(),
+                activeColor: cs.primary,
+              ),
+            ],
           ]),
         ),
       ),

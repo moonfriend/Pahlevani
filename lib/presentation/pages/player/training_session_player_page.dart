@@ -25,6 +25,8 @@ import 'package:pahlevani/domain/repositories/training_session_repository.dart';
 import 'package:pahlevani/domain/services/audio_player_service.dart';
 import 'package:pahlevani/domain/services/player_notification_service.dart';
 import 'package:pahlevani/domain/usecases/tracking/detect_tracked_movements.dart';
+import 'package:pahlevani/domain/usecases/path/record_session_on_path.dart';
+import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 import 'package:pahlevani/domain/player/move_timeline.dart';
 import 'package:pahlevani/presentation/bloc/player/session_player_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/move_progress_cubit.dart';
@@ -335,6 +337,23 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
       ) ??
       false;
 
+  /// Counts the finished session on the Path (if it is one of its items),
+  /// then refreshes the Path tab. Never blocks or fails the Complete screen.
+  Future<void> _recordOnPath(int sessionId) async {
+    if (!ReleaseFeatures.path || !getIt.isRegistered<RecordSessionOnPath>()) {
+      return;
+    }
+    try {
+      final credited = await getIt<RecordSessionOnPath>()(sessionId);
+      if (credited != null && getIt.isRegistered<PathCubit>()) {
+        await getIt<PathCubit>().reloadProgress();
+      }
+    } catch (e, st) {
+      AppLogger.w('Could not count the session on the Path',
+          error: e, stackTrace: st);
+    }
+  }
+
   /// Records this play-through in local history — always, so the calendar
   /// and the shamseh count every completed session — with the reps saved in
   /// the Rep log, then replaces the player with the Complete screen (tile N
@@ -379,6 +398,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     if (getIt.isRegistered<TrainingHistoryCubit>()) {
       unawaited(getIt<TrainingHistoryCubit>().load());
     }
+    unawaited(_recordOnPath(_session.id));
     if (!mounted || !context.mounted) return;
     final loggedIndexes = logged.keys.toList()..sort();
     unawaited(Navigator.pushReplacement(
