@@ -225,7 +225,7 @@ lib/
                      (SessionPlayerCubit, MoveProgressCubit) + pages/player/ — see "Data flow (playing a session)"
 
 test/                mirrors lib/; shared fakes in test/fakes/ (no credentials needed)
-supabase/migrations/ numbered SQL — next free number is 0060 (0059 = movement equipment, docs/decisions/movement_equipment.md; 0057/0058 = movements instead of exercises, docs/decisions/movement_instead_of_exercise.md; 0054 = Path progress; 0055/0056 = progression ladder, docs/decisions/progression_ladder.md; 0047/0048 = Release 1 legacy read bridge + cutover, see scripts/db/rehearse_prod_migrations.sh; 0049 = terms version setting; 0050 = audio variants; 0051/0052 = usage study, docs/usage_study/; 0053 = Steady memberships); never reuse a number
+supabase/migrations/ numbered SQL — next free number is 0061 (0060 = skills and performed sessions, docs/decisions/class_and_session.md; 0059 = movement equipment, docs/decisions/movement_equipment.md; 0057/0058 = movements instead of exercises, docs/decisions/movement_instead_of_exercise.md; 0054 = Path progress; 0055/0056 = the first version of skills, renamed by 0060; 0047/0048 = Release 1 legacy read bridge + cutover, see scripts/db/rehearse_prod_migrations.sh; 0049 = terms version setting; 0050 = audio variants; 0051/0052 = usage study, docs/usage_study/; 0053 = Steady memberships); never reuse a number
 scripts/             admin.py (Streamlit admin), with_admin_creds.sh, wt.sh (worktrees), one-off tools
 docs/                plans and runbooks
 ```
@@ -296,12 +296,9 @@ Morshed (audio recording) choice, training history + tracked rep counts, auth (S
 Google, invite codes), trainer session assignment, version gate, web build (Cloudflare).
 
 The **Path** (7khan) and **Fitness Test** code is on `main` but hidden (see
-`docs/hidden_features.md`). The Path is being brought back on `feat/path-7khan`: a tab behind
-`ReleaseFeatures.path`, progress on the server (migration 0054), admin-authored stops with
-uploaded videos. The map's real design comes later.
-
-On, but only for people who are assigned one: the **progression ladder**, see
-`docs/hidden_features.md`.
+`docs/hidden_features.md`). On `feat/progression-ladder` the Path comes back, joined with
+**skills** (reps that grow per person) and a log of every **performed session**; read
+`docs/decisions/class_and_session.md` first. The map's real design comes later.
 
 Next up:
 - **Kashi UX redesign** on `new-ux-design` — done step by step with the user. Design source

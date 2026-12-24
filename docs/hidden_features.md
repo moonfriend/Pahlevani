@@ -17,7 +17,7 @@ switches. Flip one to `true` to bring its feature back.
 | `progressTab` | The Progress tab: shamseh, calendar, counted moves | `pages/progress/`, wired in `pages/shell/main_tabs.dart` |
 | `shamseh` | The shamseh on the Complete screen (one tile per session). Release 1 shows today as a starred calendar day instead | `pages/session_flow/complete_page.dart` (`showShamseh`), `widgets/kashi/shamseh.dart` |
 | `moveVariations` | The old text variations on the learning card, replaced by movements of their own (docs/decisions/movement_equipment.md); the card shows the session's reps instead | `pages/library/learning_card_page.dart` (`LearningCardPage.showVariations`) |
-| `path` | **ON for testing (2026-11-14).** The Path (7khan) tab: a winding map of the admin's stops, progress saved on the server (`path_item_progress`, migration 0054), finished sessions counted on it, no lock yet. Decide before releasing | `pages/path/`, `widgets/path/path_map.dart`, wired in `pages/shell/main_tabs.dart`; the session count in `training_session_player_page.dart` (`_recordOnPath`) |
+| `path` | **ON for testing (2026-11-14).** The Path (7khan) tab: a winding map of the admin's stops, no lock yet. Ticks on videos and quotes are saved in `path_item_progress` (0054); classes count from the performed sessions started at the stop (0060). Decide before releasing | `pages/path/`, `widgets/path/path_map.dart`, wired in `pages/shell/main_tabs.dart`; rules in `docs/decisions/class_and_session.md` |
 | `repLogging` | The Rep log after each counted move, then the reps on Complete and in history. Counted (tracked) moves still show the rep counter without it | `SessionPlayerCubit` (`repLogging` param), `AudioPlayerPage.repLogging`, `pages/session_flow/rep_log_page.dart`. The first update replaces it with Shena/Meel totals on Complete. |
 | `trainerAssignment` | "Assign to a trainee" in a session's ⋮ menu. **Broken, fix before switching on:** it saves with a clock-based id (milliseconds) that the `int` column `training_session.id` can't hold. The database should hand out the id | `pages/training_session/training_sessions_page.dart`, `TrainingSessionRepositoryImpl.saveOwnedSession` |
 
@@ -66,13 +66,14 @@ in the same change. Get them back from git history when the list returns.
 
 ## On, for whoever sees the session
 
-- **Progression ladders** (`ReleaseFeatures.progression = true`; migrations 0055,
-  0056, 0057): ladder sets, Learn items, confirming reps, progress to a goal. Like any
-  session, one with a ladder is for everybody or only for chosen people; the
-  trainer sets it in the session builder ("Who sees it": `is_public`, and
-  `session_assignments` from migration 0014). The broken in-app
-  `trainerAssignment` switch isn't needed for this. **Review the privacy text
-  before production.** See `docs/decisions/progression_ladder.md`.
+- **Skills** (`ReleaseFeatures.skill = true`; migrations 0055-0057, 0060): sets whose
+  reps grow per person, Learn items, progress to a goal. Like any session, one with a
+  skill is for everybody or only for chosen people; the trainer sets it in the session
+  builder ("Who sees it": `is_public`, and `session_assignments` from migration 0014).
+  The broken in-app `trainerAssignment` switch isn't needed for this.
+- **Performed sessions** (no switch, migration 0060): every finished session is saved on
+  the server, and counted moves are confirmed at the end. **Review the privacy text
+  before production.** See `docs/decisions/class_and_session.md`.
 
 ## Changed behaviour (not a switch)
 
