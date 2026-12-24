@@ -95,9 +95,9 @@ def _field(at: AppTest, prefix: str):
 class SkillsTab(unittest.TestCase):
     def test_saves_an_edited_level_under_its_own_id(self) -> None:
         at = _open("skills")
-        at.selectbox(key="lad_select").set_value(7).run()
-        _field(at, "lad_std_").input("20-20, 50-50-50").run()
-        at.button(key="lad_save").click().run()
+        at.selectbox(key="skill_select").set_value(7).run()
+        _field(at, "skill_std_").input("20-20, 50-50-50").run()
+        at.button(key="skill_save").click().run()
         self.assertFalse(at.exception)
         name, params = at.session_state["saved"][0]
         self.assertEqual(name, "save_skill")
@@ -107,22 +107,22 @@ class SkillsTab(unittest.TestCase):
 
     def test_cannot_save_what_a_session_has_no_sets_for(self) -> None:
         at = _open("skills")
-        at.selectbox(key="lad_select").set_value(7).run()
-        _field(at, "lad_std_").input("30-30, 40-40-40-40").run()
+        at.selectbox(key="skill_select").set_value(7).run()
+        _field(at, "skill_std_").input("30-30, 40-40-40-40").run()
         self.assertIn("Sheyda", at.warning[0].value)
-        self.assertTrue(at.button(key="lad_save").disabled)
+        self.assertTrue(at.button(key="skill_save").disabled)
 
     def test_unreadable_standards_block_saving(self) -> None:
         at = _open("skills")
-        at.selectbox(key="lad_select").set_value(7).run()
-        _field(at, "lad_std_").input("thirty").run()
+        at.selectbox(key="skill_select").set_value(7).run()
+        _field(at, "skill_std_").input("thirty").run()
         self.assertEqual(len(at.error), 1)
-        self.assertTrue(at.button(key="lad_save").disabled)
+        self.assertTrue(at.button(key="skill_save").disabled)
 
     def test_says_so_when_the_migration_is_missing(self) -> None:
         at = _open("skills", no_0057=True)
         self.assertFalse(at.exception)
-        self.assertIn("0057", at.info[0].value)
+        self.assertIn("0060", at.info[0].value)
 
 
 def _edit(**state: object) -> AppTest:

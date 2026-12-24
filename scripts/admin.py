@@ -191,20 +191,20 @@ def load_items() -> pd.DataFrame:
 
 @st.cache_data(ttl=60)
 def points_at_movements() -> bool:
-    """Whether migration 0057 is applied: sessions and skills name movements."""
+    """Whether migration 0060 is applied: sessions name movements and skills."""
     try:
-        get_client().table("training_session_item").select("id,movement_id").limit(1).execute()
+        get_client().table("training_session_item").select("id,movement_id,skill_id").limit(1).execute()
     except APIError as exc:
         if exc.code == "42703":  # column missing
             return False
         raise
     return True
 
-_NEEDS_0057 = "This tab needs migrations 0055, 0056 and 0057 on this database."
+_NEEDS_0060 = "This tab needs the migrations up to 0060 on this database."
 
 @st.cache_data(ttl=60)
 def load_skill_rows() -> list[dict]:
-    """skills with their levels."""
+    """Skills with their levels."""
     return (get_client().table("skill")
             .select("*, skill_level(*)").order("id").execute().data)
 
@@ -1376,7 +1376,7 @@ def tab_sessions():
     if st.button("↺ Reload", key="rel_sessions"):
         bust_cache()
     if not points_at_movements():
-        st.info(_NEEDS_0057)
+        st.info(_NEEDS_0060)
         return
 
     sessions = load_sessions()
@@ -1650,16 +1650,16 @@ def tab_sessions():
 # through the database function save_skill, so a skill is stored whole or
 # not at all and its levels keep their ids (people's workouts refer to them).
 
-_LAD_FOR = "lad_for"        # which skill the form shows (id, or None for a new one)
-_LAD_LEVELS = "lad_levels"  # list[{uid, level}] — level holds the values before editing
-_NEW_LADDER = "➕ New skill"
+_SKILL_FOR = "skill_for"        # which skill the form shows (id, or None for a new one)
+_SKILL_LEVELS = "skill_levels"  # list[{uid, level}] — level holds the values before editing
+_NEW_SKILL = "➕ New skill"
 
 
 def _skill_form_load(skill: Skill | None) -> None:
-    st.session_state[_LAD_FOR] = skill.id if skill else None
-    st.session_state["lad_name"] = skill.name if skill else ""
-    st.session_state["lad_goal"] = skill.goal if skill else ""
-    st.session_state[_LAD_LEVELS] = [
+    st.session_state[_SKILL_FOR] = skill.id if skill else None
+    st.session_state["skill_name"] = skill.name if skill else ""
+    st.session_state["skill_goal"] = skill.goal if skill else ""
+    st.session_state[_SKILL_LEVELS] = [
         {"uid": uuid.uuid4().hex[:8], "level": level} for level in (skill.levels if skill else ())]
 
 
@@ -1668,16 +1668,16 @@ def _level_form(number: int, uid: str, level: Level, movement_names: dict[int, s
     ids = list(movement_names)
     movement_id = st.selectbox(
         "Movement", ids, format_func=lambda m: movement_names[m],
-        index=ids.index(level.movement_id) if level.movement_id in ids else 0, key=f"lad_mv_{uid}")
-    text = st.text_input("Standards", value=standards_text(level.standards), key=f"lad_std_{uid}",
+        index=ids.index(level.movement_id) if level.movement_id in ids else 0, key=f"skill_mv_{uid}")
+    text = st.text_input("Standards", value=standards_text(level.standards), key=f"skill_std_{uid}",
                          placeholder="30-30, 50-50, 50-50-50",
                          help="Reps per set, joined with -. Separate the standards with commas.")
     c1, c2, c3 = st.columns(3)
-    growth = c1.number_input("Growth per session (%)", 1, 100, level.growth_percent, key=f"lad_gr_{uid}",
+    growth = c1.number_input("Growth per session (%)", 1, 100, level.growth_percent, key=f"skill_gr_{uid}",
                              help="Usually 10 to 15.")
-    below = c2.number_input("Easier below (% of all reps)", 0, 100, level.regress_below_percent, key=f"lad_rt_{uid}")
+    below = c2.number_input("Easier below (% of all reps)", 0, 100, level.regress_below_percent, key=f"skill_rt_{uid}")
     below_set = c3.number_input("Easier below (% of one set)", 0, 100, level.regress_below_set_percent,
-                                key=f"lad_rs_{uid}")
+                                key=f"skill_rs_{uid}")
     try:
         standards = parse_standards(text)
     except ValueError as exc:
@@ -1689,11 +1689,14 @@ def _level_form(number: int, uid: str, level: Level, movement_names: dict[int, s
 
 def tab_skills():
     st.header("Skills")
-    st.caption("A skill leads to a goal, level by level. The app works out each person's reps from it.")
+    st.caption("A skill leads to a goal, level by level. The app works out each person's reps from it. "
+               "On the Path, a stop is passed when its classes are done often enough and their skills "
+               "are finished, so end a skill where the stop should end. Once finished, the reps stay "
+               "at the last standard.")
     if st.button("↺ Reload", key="rel_skills"):
         bust_cache()
     if not points_at_movements():
-        st.info(_NEEDS_0057)
+        st.info(_NEEDS_0060)
         return
     skills = load_skills()
     movements = load_movements()
@@ -1705,29 +1708,29 @@ def tab_skills():
     recording_for_type = default_recording_lookup()
 
     # Applied before the selectbox exists: after a save or delete.
-    if "lad_goto" in st.session_state:
-        st.session_state["lad_select"] = st.session_state.pop("lad_goto")
-        st.session_state.pop(_LAD_FOR, None)
-    if message := st.session_state.pop("lad_message", None):
+    if "skill_goto" in st.session_state:
+        st.session_state["skill_select"] = st.session_state.pop("skill_goto")
+        st.session_state.pop(_SKILL_FOR, None)
+    if message := st.session_state.pop("skill_message", None):
         st.success(message)
-    chosen = st.selectbox("Skill", [None, *skills], key="lad_select",
-                          format_func=lambda i: _NEW_LADDER if i is None else skills[i].name)
-    if _LAD_FOR not in st.session_state or st.session_state[_LAD_FOR] != chosen:
+    chosen = st.selectbox("Skill", [None, *skills], key="skill_select",
+                          format_func=lambda i: _NEW_SKILL if i is None else skills[i].name)
+    if _SKILL_FOR not in st.session_state or st.session_state[_SKILL_FOR] != chosen:
         _skill_form_load(skills.get(chosen))
 
-    name = st.text_input("Name", key="lad_name", placeholder="First push-up")
-    goal = st.text_input("Goal", key="lad_goal", placeholder="full push-up",
+    name = st.text_input("Name", key="skill_name", placeholder="First push-up")
+    goal = st.text_input("Goal", key="skill_goal", placeholder="full push-up",
                          help="Shown in the app: “On your way to: full push-up”.")
 
-    entries: list[dict] = st.session_state[_LAD_LEVELS]
+    entries: list[dict] = st.session_state[_SKILL_LEVELS]
     levels: list[Level] = []
     readable = True
     for i, entry in enumerate(entries):
         with st.container(border=True):
             c_title, c_up, c_rm = st.columns([6, 1, 1])
             c_title.markdown(f"**Level {i + 1}**")
-            up = c_up.button("↑", key=f"lad_up_{entry['uid']}", disabled=i == 0)
-            remove = c_rm.button("✕", key=f"lad_rm_{entry['uid']}")
+            up = c_up.button("↑", key=f"skill_up_{entry['uid']}", disabled=i == 0)
+            remove = c_rm.button("✕", key=f"skill_rm_{entry['uid']}")
             level = _level_form(i + 1, entry["uid"], entry["level"], movement_names)
             if level is None:
                 readable = False
@@ -1743,7 +1746,7 @@ def tab_skills():
         if remove:
             entries.pop(i)
             st.rerun()
-    if st.button("＋ Add level", key="lad_add"):
+    if st.button("＋ Add level", key="skill_add"):
         entries.append({"uid": uuid.uuid4().hex[:8],
                         "level": Level(movement_id=next(iter(movement_names)), standards=())})
         st.rerun()
@@ -1761,30 +1764,30 @@ def tab_skills():
                                lambda m: movement_names.get(m, f"movement {m}"), sets_by_session)
     for problem in problems:
         st.warning(problem)
-    if st.button("💾 Save skill", type="primary", key="lad_save", disabled=not readable or bool(problems)):
+    if st.button("💾 Save skill", type="primary", key="skill_save", disabled=not readable or bool(problems)):
         try:
             saved = get_client().rpc("save_skill", {"details": skill.to_payload()}).execute().data
         except APIError as exc:
             _skill_error(exc)
         else:
             bust_cache()
-            st.session_state["lad_goto"] = int(saved)
-            st.session_state["lad_message"] = f"✅ Skill **{name}** saved."
+            st.session_state["skill_goto"] = int(saved)
+            st.session_state["skill_message"] = f"✅ Skill **{name}** saved."
             st.rerun()
 
     if chosen is not None:
         st.divider()
         sure = st.checkbox(f"I understand this permanently deletes “{skills[chosen].name}”",
-                           key=f"lad_delete_confirm_{chosen}")
-        if st.button("🗑️ Delete skill", key="lad_delete", disabled=not sure):
+                           key=f"skill_delete_confirm_{chosen}")
+        if st.button("🗑️ Delete skill", key="skill_delete", disabled=not sure):
             try:
                 get_client().table("skill").delete().eq("id", chosen).execute()
             except APIError as exc:
                 _skill_error(exc)
             else:
                 bust_cache()
-                st.session_state["lad_goto"] = None
-                st.session_state["lad_message"] = "Skill deleted."
+                st.session_state["skill_goto"] = None
+                st.session_state["skill_message"] = "Skill deleted."
                 st.rerun()
 
 
@@ -2332,7 +2335,7 @@ def tab_inspector():
     st.caption("Read-only view — check rep prescriptions and track durations for any session.")
 
     if not points_at_movements():
-        st.info(_NEEDS_0057)
+        st.info(_NEEDS_0060)
         return
     movements = load_movements().set_index("id")
     recording_for_type = default_recording_lookup()

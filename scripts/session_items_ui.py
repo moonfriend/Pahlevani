@@ -58,7 +58,8 @@ def render_items(items_key: str, session_key: str, catalog: Catalog) -> None:
                 label_visibility="collapsed")
             with c_more.popover("⋯", help="More options"):
                 item["is_tracked"] = st.checkbox(
-                    "Track in history", bool(item.get("is_tracked")), key=f"tracked_{session_key}_{uid}")
+                    "Counted", bool(item.get("is_tracked")), key=f"tracked_{session_key}_{uid}",
+                    help="The app counts the reps and asks to confirm them at the end.")
         # Callbacks run before the page is drawn again, so the list never
         # changes halfway through it.
         c_up.button("↑", key=f"up_{uid}", disabled=i == 0, on_click=_change,
@@ -82,7 +83,7 @@ def _row_texts(items: list[Item], catalog: Catalog) -> list[str]:
         elif set_number:
             texts.append(f"🎯 {skill.name if skill else 'Deleted skill'} · set {set_number}")
         else:
-            texts.append(name + (" · tracked" if item.get("is_tracked") else ""))
+            texts.append(name + (" · counted" if item.get("is_tracked") else ""))
     return texts
 
 
