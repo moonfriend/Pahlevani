@@ -4,7 +4,7 @@
 |---|---|---|
 | **Class** | The recipe a trainer writes | `training_session` (name kept for old app versions) |
 | **Performed session** | What one person did, complete by itself | `performed_session`, `performed_session_item` |
-| **Skill** (was "ladder") | Goal → levels → standards | `skill`, `skill_level` |
+| **Skill** (was "ladder") | Goal → levels → hurdles (`standards` in the code and database) | `skill`, `skill_level` |
 
 ## Rules
 
@@ -14,10 +14,10 @@
 - **When it is saved:** at the end. Left in the middle, the app asks "Save what
   you did?"; yes keeps it with an empty `completed_at`, and it counts for nothing.
 - **Next reps:** from the latest *completed* session with the skill. Every set in
-  full: +12% up to the next standard. Below 80% of the total or 70% of a set: one
+  full: +12% up to the next hurdle. Below 80% of the total or 70% of a set: one
   session back. Otherwise, and at the start of a later level: the same again.
-- **Skill finished:** its last standard was done in full once. It stays finished
-  and the reps stay at that standard.
+- **Skill finished:** its last hurdle was done in full once. It stays finished
+  and the reps stay at that hurdle.
 - **Class finished at a stop:** completed `repeat_count` times, started *from that
   stop*, and every skill in it is finished.
 - **Stop passed:** all its classes finished, all its videos and quotes ticked. So

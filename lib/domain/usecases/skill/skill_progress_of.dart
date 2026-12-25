@@ -34,6 +34,18 @@ SkillProgress skillProgressOf(Skill skill, SkillStep step) {
     standardsDone: step.goalReached ? total : earlierLevels + inThisLevel,
     standardsTotal: total,
     sessionsToNextStandard: sessionsToNextStandard(level, step.targets),
+    towardsNext: step.goalReached ? 0 : _towardsNext(level, step.targets),
     goalReached: step.goalReached,
   );
+}
+
+/// Counted in sessions, so the bar moves by the same amount every time.
+double _towardsNext(SkillLevel level, List<int> targets) {
+  final passed = level.standards
+      .where((s) => totalReps(s) < totalReps(targets))
+      .lastOrNull;
+  final firstAfter = passed == null ? null : harderTargets(level, passed);
+  if (firstAfter == null) return 0;
+  final all = sessionsToNextStandard(level, firstAfter);
+  return ((all - sessionsToNextStandard(level, targets)) / all).clamp(0.0, 1.0);
 }

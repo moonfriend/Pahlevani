@@ -1669,9 +1669,9 @@ def _level_form(number: int, uid: str, level: Level, movement_names: dict[int, s
     movement_id = st.selectbox(
         "Movement", ids, format_func=lambda m: movement_names[m],
         index=ids.index(level.movement_id) if level.movement_id in ids else 0, key=f"skill_mv_{uid}")
-    text = st.text_input("Standards", value=standards_text(level.standards), key=f"skill_std_{uid}",
+    text = st.text_input("Hurdles", value=standards_text(level.standards), key=f"skill_std_{uid}",
                          placeholder="30-30, 50-50, 50-50-50",
-                         help="Reps per set, joined with -. Separate the standards with commas.")
+                         help="Reps per set, joined with -. Separate the hurdles with commas.")
     c1, c2, c3 = st.columns(3)
     growth = c1.number_input("Growth per session (%)", 1, 100, level.growth_percent, key=f"skill_gr_{uid}",
                              help="Usually 10 to 15.")
@@ -1692,7 +1692,7 @@ def tab_skills():
     st.caption("A skill leads to a goal, level by level. The app works out each person's reps from it. "
                "On the Path, a stop is passed when its classes are done often enough and their skills "
                "are finished, so end a skill where the stop should end. Once finished, the reps stay "
-               "at the last standard.")
+               "at the last hurdle.")
     if st.button("↺ Reload", key="rel_skills"):
         bust_cache()
     if not points_at_movements():

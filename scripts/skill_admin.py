@@ -149,12 +149,12 @@ def skill_problems(
         problems.append("Add at least one level.")
     for number, level in enumerate(skill.levels, start=1):
         if not level.standards:
-            problems.append(f"Level {number}: add at least one standard.")
+            problems.append(f"Level {number}: add at least one hurdle.")
         if any(reps < 1 for s in level.standards for reps in s):
             problems.append(f"Level {number}: every set needs at least 1 rep.")
         totals = [sum(s) for s in level.standards]
         if any(b <= a for a, b in pairwise(totals)):
-            problems.append(f"Level {number}: each standard needs more reps in total than the one before.")
+            problems.append(f"Level {number}: each hurdle needs more reps in total than the one before.")
         if not has_recording(level.movement_id):
             problems.append(f"Level {number}: “{movement_name(level.movement_id)}” has no recording, "
                             "so the player would stop there.")

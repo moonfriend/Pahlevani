@@ -4,8 +4,8 @@ import '../../../core/theme/kashi/kashi_palette.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
 import '../../../domain/entities/skill/skill_progress.dart';
 
-/// "On your way to: full push-up", a stack that fills up standard by
-/// standard, and how many sessions remain to the next one.
+/// "On your way to: full push-up", a stack that fills up hurdle by
+/// hurdle, and how many sessions remain to the next one.
 ///
 /// A simple first version; the designed graphic replaces it later. A lajvard
 /// scene in both themes, so it fits the Complete screen and the preview.
@@ -17,9 +17,9 @@ class SkillProgressCard extends StatelessWidget {
   String get _next => switch (progress) {
         SkillProgress(goalReached: true) => 'You reached your goal.',
         SkillProgress(sessionsToNextStandard: 1) =>
-          '1 more session to the next standard',
+          '1 more session to the next hurdle',
         SkillProgress(:final sessionsToNextStandard) =>
-          '$sessionsToNextStandard more sessions to the next standard',
+          '$sessionsToNextStandard more sessions to the next hurdle',
       };
 
   @override
@@ -31,7 +31,7 @@ class SkillProgressCard extends StatelessWidget {
         child: Row(children: [
           Semantics(
             label: '${progress.standardsDone} of ${progress.standardsTotal} '
-                'standards done',
+                'hurdles done',
             child: _Stack(
                 done: progress.standardsDone, total: progress.standardsTotal),
           ),
@@ -59,7 +59,7 @@ class SkillProgressCard extends StatelessWidget {
   }
 }
 
-/// One brick per standard, the lowest first.
+/// One brick per hurdle, the lowest first.
 class _Stack extends StatelessWidget {
   const _Stack({required this.done, required this.total});
 

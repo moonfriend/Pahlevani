@@ -1,21 +1,24 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/kashi/kashi_colors.dart';
+import '../../../core/theme/kashi/kashi_palette.dart';
 import '../../../core/theme/kashi/kashi_typography.dart';
 import '../../../domain/entities/path/path_node.dart';
 import '../../../domain/entities/path/path_node_kind.dart';
 import '../../../domain/usecases/path/path_node_status.dart';
 import '../kashi/khatam.dart';
+import 'khan_landmark.dart';
+import 'path_scene.dart';
 
-/// The path as one winding column of stops, top to bottom, like a
-/// Duolingo course: small round Godar stops, bigger khatam-shaped
-/// Milestones (khans), a trail between them and a "you are here" marker on
-/// the current stop. Built entirely from the admin's node list — no stop
-/// is placed by hand. A placeholder until the real map is designed.
+/// The path as a trail climbing from the bottom up, across a landscape
+/// (design "Battlefield Sketches" 3b by day, 3c by night): khatam stars for
+/// the Godars, a landmark for every Milestone (khan), gold where the trail is
+/// walked and dotted ahead. Built entirely from the admin's node list — no
+/// stop is placed by hand.
 ///
-/// Every stop is tappable: there is no lock yet.
+/// Every stop is tappable: there is no lock yet, so none is drawn.
 class PathMap extends StatefulWidget {
   const PathMap({
     super.key,
@@ -29,7 +32,7 @@ class PathMap extends StatefulWidget {
   final List<PathNode> nodes;
   final Map<int, PathNodeStatus> statuses;
 
-  /// Share of a stop's work done, 0–1, for its progress ring.
+  /// Share of a stop's work done, 0–1, for its progress bar.
   final double Function(PathNode node) progressOf;
   final int? currentNodeId;
   final ValueChanged<PathNode> onOpenNode;
@@ -52,99 +55,127 @@ class _PathMapState extends State<PathMap> {
     super.dispose();
   }
 
-  /// Vertical centre of each stop's circle, top to bottom.
-  List<double> _centersY() {
-    var y = _topPadding;
+  /// Distance of each stop's centre from the foot of the path.
+  List<double> _heights() {
+    var y = _bottomPadding;
     return [
       for (final node in widget.nodes)
         () {
           final layout = _StopLayout.of(node);
-          final center = y + _StopLayout.markerSpace + layout.size / 2;
+          final center =
+              y + layout.rowHeight - _StopLayout.markerSpace - layout.size / 2;
           y += layout.rowHeight;
           return center;
         }(),
     ];
   }
 
-  /// Horizontal centre: a gentle wave around the middle.
-  double _centerX(int index, double width) {
-    final amplitude = math.min(width * .26, 110.0);
-    return width / 2 + math.sin(index * .9) * amplitude;
-  }
+  /// How far to each side the stops sit, bottom to top, then repeating.
+  /// Always far enough apart for the trail to pass beside the names.
+  static const _zigzag = [-1.0, .85, -.7, 1.0];
 
-  void _scrollToCurrent(List<double> centersY, double viewportHeight) {
-    final currentId = widget.currentNodeId;
-    if (currentId == null || currentId == _scrolledToNodeId) return;
-    final index = widget.nodes.indexWhere((n) => n.id == currentId);
+  double _centerX(int index, double width) =>
+      width / 2 + _zigzag[index % _zigzag.length] * math.min(width * .24, 120);
+
+  /// Shows the current stop, or the top once everything is done. The scroll
+  /// view is reversed: offset 0 is the foot of the path.
+  void _scrollToCurrent(List<double> heights, double viewportHeight) {
+    final target = widget.currentNodeId ?? widget.nodes.lastOrNull?.id;
+    if (target == null || target == _scrolledToNodeId) return;
+    final index = widget.nodes.indexWhere((n) => n.id == target);
     if (index < 0) return;
-    _scrolledToNodeId = currentId;
+    _scrolledToNodeId = target;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
       final position = _scrollController.position;
-      final target = (centersY[index] - viewportHeight / 2)
-          .clamp(position.minScrollExtent, position.maxScrollExtent);
-      _scrollController.jumpTo(target);
+      _scrollController.jumpTo((heights[index] - viewportHeight / 2)
+          .clamp(position.minScrollExtent, position.maxScrollExtent));
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<KashiColors>()!;
+    final colors = PathSceneColors.of(context);
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final centersY = _centersY();
+      final heights = _heights();
+      final contentHeight = widget.nodes.fold<double>(
+          _topPadding + _bottomPadding,
+          (sum, node) => sum + _StopLayout.of(node).rowHeight);
+      final height = math.max(contentHeight, constraints.maxHeight);
       final centers = [
-        for (var i = 0; i < centersY.length; i++)
-          Offset(_centerX(i, width), centersY[i]),
+        for (final (i, fromFoot) in heights.indexed)
+          Offset(_centerX(i, width), height - fromFoot),
       ];
-      final lastRow = widget.nodes.isEmpty
-          ? 0.0
-          : _StopLayout.of(widget.nodes.last).rowHeight;
-      final height = (centersY.isEmpty ? 0.0 : centersY.last) +
-          lastRow / 2 +
-          _bottomPadding;
       final currentIndex =
           widget.nodes.indexWhere((n) => n.id == widget.currentNodeId);
-      _scrollToCurrent(centersY, constraints.maxHeight);
+      _scrollToCurrent(heights, constraints.maxHeight);
 
-      return SingleChildScrollView(
+      var khans = 0;
+      final map = SingleChildScrollView(
         controller: _scrollController,
+        reverse: true,
         child: SizedBox(
           width: width,
           height: height,
           child: Stack(children: [
             Positioned.fill(
-              child: CustomPaint(
-                painter: _TrailPainter(
-                  centers: centers,
-                  // Everything up to the current stop is walked; with no
-                  // current stop the whole path is done.
-                  walkedUpTo:
-                      currentIndex < 0 ? centers.length - 1 : currentIndex,
-                  walkedColor: colors.tile,
-                  aheadColor: colors.line,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: PathScenePainter(colors),
+                  foregroundPainter: _TrailPainter(
+                    centers: centers,
+                    // Everything up to the current stop is walked; with no
+                    // current stop the whole path is done.
+                    walkedUpTo:
+                        currentIndex < 0 ? centers.length - 1 : currentIndex,
+                    walkedColor: colors.trailWalked,
+                    aheadColor: colors.trailAhead,
+                  ),
                 ),
               ),
             ),
-            for (var i = 0; i < widget.nodes.length; i++)
+            for (final (i, node) in widget.nodes.indexed)
               Positioned(
                 left: centers[i].dx - _slotWidth / 2,
                 top: centers[i].dy -
-                    _StopLayout.of(widget.nodes[i]).size / 2 -
+                    _StopLayout.of(node).size / 2 -
                     _StopLayout.markerSpace,
                 width: _slotWidth,
                 child: _PathStop(
-                  node: widget.nodes[i],
-                  status: widget.statuses[widget.nodes[i].id] ??
-                      PathNodeStatus.notStarted,
-                  progress: widget.progressOf(widget.nodes[i]),
-                  isCurrent: widget.nodes[i].id == widget.currentNodeId,
-                  onTap: () => widget.onOpenNode(widget.nodes[i]),
+                  node: node,
+                  khanIndex:
+                      node.kind == PathNodeKind.milestone ? khans++ : null,
+                  status: widget.statuses[node.id] ?? PathNodeStatus.notStarted,
+                  progress: widget.progressOf(node),
+                  isCurrent: node.id == widget.currentNodeId,
+                  onTap: () => widget.onOpenNode(node),
                 ),
               ),
           ]),
         ),
       );
+      return Stack(children: [
+        map,
+        // The landscape fades out under the header instead of being cut.
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: _topPadding,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [colors.sky, colors.sky.withAlpha(0)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
     });
   }
 }
@@ -153,12 +184,12 @@ class _PathMapState extends State<PathMap> {
 class _StopLayout {
   const _StopLayout(this.size, this.rowHeight);
 
-  /// Room above every circle for the "you are here" marker, so stops line
+  /// Room above every stop for the "you are here" marker, so stops line
   /// up the same whether or not they carry it.
   static const markerSpace = 30.0;
 
-  static const _godar = _StopLayout(68, 150);
-  static const _milestone = _StopLayout(92, 180);
+  static const _godar = _StopLayout(56, 150);
+  static const _milestone = _StopLayout(88, 200);
 
   static _StopLayout of(PathNode node) =>
       node.kind == PathNodeKind.milestone ? _milestone : _godar;
@@ -170,6 +201,7 @@ class _StopLayout {
 class _PathStop extends StatelessWidget {
   const _PathStop({
     required this.node,
+    required this.khanIndex,
     required this.status,
     required this.progress,
     required this.isCurrent,
@@ -177,6 +209,9 @@ class _PathStop extends StatelessWidget {
   });
 
   final PathNode node;
+
+  /// Which khan this is, counted from 0; null for a Godar.
+  final int? khanIndex;
   final PathNodeStatus status;
   final double progress;
   final bool isCurrent;
@@ -184,49 +219,11 @@ class _PathStop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<KashiColors>()!;
-    final layout = _StopLayout.of(node);
-    final isMilestone = node.kind == PathNodeKind.milestone;
+    final colors = PathSceneColors.of(context);
     final done = status == PathNodeStatus.done;
-
-    // Kashi colour meaning: reward (yellow) = earned, action (azure) = the
-    // thing to do next, raised = still ahead.
-    final (Color fill, Color ink) = done
-        ? (colors.reward, colors.onReward)
-        : isCurrent
-            ? (colors.action, colors.onAction)
-            : (colors.raised, colors.textMuted);
-    final icon = done
-        ? Icons.check_rounded
-        : isMilestone
-            ? Icons.shield_moon_rounded
-            : Icons.star_rounded;
-
-    final badge = Container(
-      key: done ? ValueKey('path-stop-done-${node.id}') : null,
-      width: layout.size,
-      height: layout.size,
-      decoration: isMilestone
-          ? null
-          : BoxDecoration(
-              color: fill,
-              shape: BoxShape.circle,
-              border: done || isCurrent
-                  ? null
-                  : Border.all(color: colors.line, width: 2),
-            ),
-      child: isMilestone
-          ? ClipPath(
-              clipper: const KhatamClipper(),
-              child: ColoredBox(
-                color: done || isCurrent ? fill : colors.scene500,
-                child: Icon(icon,
-                    size: layout.size * .42,
-                    color: done || isCurrent ? ink : colors.onAction),
-              ),
-            )
-          : Icon(icon, size: layout.size * .46, color: ink),
-    );
+    final isKhan = khanIndex != null;
+    final size = _StopLayout.of(node).size;
+    final textColor = done || isCurrent ? colors.text : colors.textAhead;
 
     return Semantics(
       button: true,
@@ -240,39 +237,93 @@ class _PathStop extends StatelessWidget {
             height: _StopLayout.markerSpace,
             child: isCurrent ? const _YouAreHere() : null,
           ),
-          SizedBox(
-            width: layout.size + 12,
-            height: layout.size + 12,
-            child: Stack(alignment: Alignment.center, children: [
-              if (!done && progress > 0)
-                SizedBox(
-                  width: layout.size + 12,
-                  height: layout.size + 12,
-                  child: CircularProgressIndicator(
-                    value: progress,
-                    strokeWidth: 5,
-                    color: colors.tile,
-                    backgroundColor: colors.line,
-                  ),
+          SizedBox.square(
+            key: done ? ValueKey('path-stop-done-${node.id}') : null,
+            dimension: size,
+            child: Stack(clipBehavior: Clip.none, children: [
+              if (isCurrent)
+                Positioned.fill(
+                  left: -size * .25,
+                  top: -size * .25,
+                  right: -size * .25,
+                  bottom: -size * .25,
+                  child: _Khatam(color: colors.halo),
                 ),
-              badge,
+              Positioned.fill(child: _mark(colors, size, done: done)),
+              if (done && isKhan)
+                PositionedDirectional(
+                  end: -6,
+                  top: 0,
+                  width: 22,
+                  height: 22,
+                  child: _Khatam(color: colors.doneMark),
+                ),
             ]),
           ),
-          const SizedBox(height: 6),
+          // Below the halo, when there is one.
+          SizedBox(height: isCurrent ? size * .25 + 2 : 6),
+          if (!done && progress > 0) ...[
+            SizedBox(
+              width: 60,
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 5,
+                color: colors.trailWalked,
+                backgroundColor: colors.barTrack,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           Text(
             node.title,
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: KashiTextStyles.ui.copyWith(
-              fontSize: isMilestone ? 15 : 13,
-              color: colors.textPrimary,
-            ),
+            style: KashiTextStyles.ui
+                .copyWith(fontSize: isKhan ? 15 : 13, color: textColor),
           ),
+          if (node.titleFa case final fa? when fa.isNotEmpty)
+            Text(fa,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KashiTextStyles.farsi
+                    .copyWith(fontSize: 13, color: textColor)),
         ]),
       ),
     );
   }
+
+  Widget _mark(PathSceneColors colors, double size, {required bool done}) {
+    final khan = khanIndex;
+    final tones = isCurrent
+        ? colors.current
+        : !done
+            ? colors.ahead
+            : khan == null
+                ? colors.done
+                : colors.done
+                    .withMain(colors.doneBlues[khan % colors.doneBlues.length]);
+    if (khan != null) {
+      return KhanLandmark(
+          landmark: Landmark.ofKhan(khan), tones: tones, size: size);
+    }
+    return Stack(alignment: Alignment.center, children: [
+      Positioned.fill(child: _Khatam(color: tones.main)),
+      if (done || isCurrent)
+        Icon(done ? Icons.check_rounded : Icons.play_arrow_rounded,
+            size: size * .5, color: tones.accent),
+    ]);
+  }
+}
+
+class _Khatam extends StatelessWidget {
+  const _Khatam({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      ClipPath(clipper: const KhatamClipper(), child: ColoredBox(color: color));
 }
 
 class _YouAreHere extends StatelessWidget {
@@ -280,30 +331,27 @@ class _YouAreHere extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<KashiColors>()!;
     return Align(
       alignment: Alignment.topCenter,
       child: Container(
         key: const ValueKey('path-you-are-here'),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: colors.scene700,
-          borderRadius: BorderRadius.circular(10),
-        ),
+        color: KashiPalette.yellow400,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text('YOU ARE HERE',
               maxLines: 1,
               softWrap: false,
-              style: KashiTextStyles.label.copyWith(color: colors.reward)),
+              style: KashiTextStyles.label
+                  .copyWith(color: KashiPalette.lajvard700)),
         ),
       ),
     );
   }
 }
 
-/// The trail between stops: a smooth curve through their centres, coloured
-/// up to the current stop.
+/// The trail between stops: a smooth curve through their centres, solid
+/// up to the current stop and dotted after it.
 class _TrailPainter extends CustomPainter {
   const _TrailPainter({
     required this.centers,
@@ -317,27 +365,51 @@ class _TrailPainter extends CustomPainter {
   final Color walkedColor;
   final Color aheadColor;
 
+  static const _dash = 2.0;
+  static const _dashStep = 12.0;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 8
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i + 1 < centers.length; i++) {
       final from = centers[i];
       final to = centers[i + 1];
-      final midY = (from.dy + to.dy) / 2;
+      // Straight up out of one stop, then into the next from the side: its
+      // name is underneath.
       final segment = Path()
         ..moveTo(from.dx, from.dy)
-        ..cubicTo(from.dx, midY, to.dx, midY, to.dx, to.dy);
-      paint.color = i < walkedUpTo ? walkedColor : aheadColor;
-      canvas.drawPath(segment, paint);
+        ..cubicTo(from.dx, to.dy, from.dx, to.dy, to.dx, to.dy);
+      if (i < walkedUpTo) {
+        canvas.drawPath(
+            segment,
+            paint
+              ..color = walkedColor
+              ..strokeWidth = 5);
+      } else {
+        canvas.drawPath(
+            _dotted(segment),
+            paint
+              ..color = aheadColor
+              ..strokeWidth = 3);
+      }
     }
+  }
+
+  static Path _dotted(Path line) {
+    final dots = Path();
+    for (final metric in line.computeMetrics()) {
+      for (var at = 0.0; at < metric.length; at += _dashStep) {
+        dots.addPath(metric.extractPath(at, at + _dash), Offset.zero);
+      }
+    }
+    return dots;
   }
 
   @override
   bool shouldRepaint(_TrailPainter old) =>
-      old.centers != centers ||
+      !listEquals(old.centers, centers) ||
       old.walkedUpTo != walkedUpTo ||
       old.walkedColor != walkedColor ||
       old.aheadColor != aheadColor;

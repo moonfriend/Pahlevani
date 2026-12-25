@@ -225,7 +225,7 @@ void main() {
     expect(saved.pathNodeId, isNull);
     expect(find.byType(CompletePage), findsOneWidget);
     expect(find.text('full push-up'), findsOneWidget);
-    expect(find.text('1 more session to the next standard'), findsOneWidget);
+    expect(find.text('1 more session to the next hurdle'), findsOneWidget);
     expect(await history.getAllCompletions(), hasLength(1));
   });
 

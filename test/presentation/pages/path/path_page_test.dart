@@ -8,7 +8,7 @@ import 'package:pahlevani/domain/entities/path/path_node.dart';
 import 'package:pahlevani/domain/entities/path/path_node_kind.dart';
 import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_session_cubit.dart';
-import 'package:pahlevani/presentation/pages/path/path_node_detail_page.dart';
+import 'package:pahlevani/presentation/pages/path/path_node_popup.dart';
 import 'package:pahlevani/presentation/pages/path/path_page.dart';
 import 'package:pahlevani/presentation/widgets/path/path_map.dart';
 
@@ -93,7 +93,8 @@ void main() {
     expect(find.text('Khan of Fire'), findsOneWidget);
     expect(
       tester.getCenter(find.byKey(const ValueKey('path-stop-10'))).dy,
-      lessThan(tester.getCenter(find.byKey(const ValueKey('path-stop-11'))).dy),
+      greaterThan(
+          tester.getCenter(find.byKey(const ValueKey('path-stop-11'))).dy),
     );
   });
 
@@ -150,7 +151,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('path-stop-11')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(PathNodeDetailPage), findsOneWidget);
+    expect(find.byType(PathNodePopup), findsOneWidget);
     expect(find.text('Quote 2'), findsOneWidget);
   });
 }

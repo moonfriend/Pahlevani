@@ -9,7 +9,7 @@ import 'package:pahlevani/domain/entities/path/path_node_kind.dart';
 import 'package:pahlevani/domain/entities/performed_session/performed_session.dart';
 import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_session_cubit.dart';
-import 'package:pahlevani/presentation/pages/path/path_node_detail_page.dart';
+import 'package:pahlevani/presentation/pages/path/path_node_popup.dart';
 
 import '../../../fakes/fake_audio_catalog_repository.dart';
 import '../../../fakes/fake_download_repository.dart';
@@ -59,7 +59,7 @@ PathDetail _buildPath() => const PathDetail(
     ],
     child: MaterialApp(
       theme: PahlevaniTheme.dark(),
-      home: const PathNodeDetailPage(nodeId: 10),
+      home: const PathNodePopup(nodeId: 10),
     ),
   );
   return (widget, pathCubit);

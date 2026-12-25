@@ -21,7 +21,7 @@ import 'package:pahlevani/presentation/bloc/audio_catalog/audio_catalog_cubit.da
 import 'package:pahlevani/presentation/bloc/path/path_cubit.dart';
 import 'package:pahlevani/presentation/bloc/player/session_player_cubit.dart';
 import 'package:pahlevani/presentation/bloc/training_session/training_session_cubit.dart';
-import 'package:pahlevani/presentation/pages/path/path_node_detail_page.dart';
+import 'package:pahlevani/presentation/pages/path/path_node_popup.dart';
 import 'package:pahlevani/presentation/pages/path/path_page.dart';
 import 'package:pahlevani/presentation/pages/session_flow/complete_page.dart';
 import 'package:pahlevani/presentation/pages/training_session/download_status.dart';
@@ -136,7 +136,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('path-stop-10')));
     await settle(tester);
-    expect(find.byType(PathNodeDetailPage), findsOneWidget);
+    expect(find.byType(PathNodePopup), findsOneWidget);
   }
 
   /// Plays the class from the stop's list and does every counted rep.
@@ -186,7 +186,7 @@ void main() {
     await settle(tester);
     expect(find.textContaining('1 of 2 done'), findsOneWidget);
     expect(
-        find.textContaining('First push-up: 1 of 5 standards'), findsOneWidget);
+        find.textContaining('First push-up: 1 of 5 hurdles'), findsOneWidget);
   });
 
   testWidgets(
