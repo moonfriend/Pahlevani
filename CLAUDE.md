@@ -199,6 +199,11 @@ Runs automatically on every push/PR to `main`: format check → analyze → test
 coverage gate (≥50%) → debug + release APK builds. Secrets come from GitHub Actions
 repo secrets (Settings → Secrets → Actions), not from the local `.env` files above.
 
+**Content check before a release** (`.githooks/pre-push`): a push to `release/staging` or
+`main` first runs `scripts/release_content_check.py` (read-only) against staging **and**
+production, and stops on dead media links, missing/wrong file sizes or moves without audio.
+It runs locally, not in CI, because it needs the admin credentials.
+
 **Known gap**: CI's APK build steps only pass the 3 Firebase dart-defines — `SUPABASE_URL`
 / `SUPABASE_ANON_KEY` / `GOOGLE_WEB_CLIENT_ID` are not wired into `ci.yml` yet, so
 CI-built APKs currently ship with empty Supabase credentials. Tracked as backlog, not
