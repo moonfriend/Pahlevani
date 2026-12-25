@@ -105,6 +105,17 @@ def test_a_move_without_any_recording_blocks_the_release():
     assert "Jofti" in text
 
 
+def test_sessions_that_name_the_movement_themselves_are_checked_too():
+    # From migration 0057 on; the content above is a database before it.
+    for type_id, expected in ((1, 0), (2, 1)):
+        db, http = _content(type_id=type_id)
+        db.tables["training_session_item"] = [
+            {"training_session_id": 1, "movement_id": 7, "exercise_id": 7, "position": 0}]
+        del db.tables["exercise"]
+        code, text = _run(db, http)
+        assert code == expected, text
+
+
 def test_a_recording_without_length_header_is_a_warning():
     code, text = _run(*_content(sound=WITHOUT_HEADER))
     assert code == 0

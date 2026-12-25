@@ -37,13 +37,20 @@ def run_coverage_check(db) -> dict:
     this is safe to call from both the CLI entry point below and the admin
     UI's Utility tab, against whichever environment `db` points at."""
     sessions = {s["id"]: s for s in db.table("training_session").select("id,title").execute().data}
-    items = db.table("training_session_item").select("training_session_id,movement_id,position").execute().data
+    items = db.table("training_session_item").select("*").execute().data
     movements = {m["id"]: m for m in db.table("movement").select("id,name,type_id").execute().data}
 
     curated_type_ids = {
         t["movement_type_id"]
         for t in db.table("movement_audio_track").select("movement_type_id").execute().data
     }
+
+    # Production has no training_session_item.movement_id before migration 0057;
+    # there the exercise names the movement.
+    if any("movement_id" not in item for item in items):
+        movement_of = {e["id"]: e["movement_id"]
+                       for e in db.table("exercise").select("id,movement_id").execute().data}
+        items = [{**item, "movement_id": movement_of[item["exercise_id"]]} for item in items]
 
     broken = []
     for item in items:
